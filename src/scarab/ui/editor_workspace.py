@@ -388,7 +388,11 @@ class EditorWorkspace(QWidget):
             editor.set_editor_preferences(**preferences)
         self._configure_autosave()
 
-    def refresh_record(self, identifier: str) -> None:
+    def has_unsaved_changes(self, identifier: str) -> bool:
+        editor = self._editors.get(identifier)
+        return editor is not None and editor.document().isModified()
+
+    def refresh_record(self, identifier: str, *, reload_source: bool = False) -> None:
         editor = self._editors.get(identifier)
         if editor is None:
             return
@@ -396,6 +400,8 @@ class EditorWorkspace(QWidget):
         if record is None:
             return
         self._scripts[identifier] = record
+        if reload_source and not editor.document().isModified():
+            editor.set_document_text(record.source_text)
         self._update_tab_title(editor, editor.document().isModified())
 
     def autosave_modified(self) -> None:

@@ -673,6 +673,10 @@ class ScriptLibraryPage(QWidget):
         self.favorite_button = QPushButton("Favorite / unfavorite")
         self.favorite_button.clicked.connect(self._toggle_favorite)
         actions.addWidget(self.favorite_button)
+        self.chronicle_button = QPushButton("Chronicle history")
+        self.chronicle_button.setAccessibleName("Open selected record history and comparison")
+        self.chronicle_button.clicked.connect(self.open_chronicle)
+        actions.addWidget(self.chronicle_button)
         self.organize_button = QPushButton("Organize selected")
         self.organize_button.clicked.connect(self._organize_selected)
         actions.addWidget(self.organize_button)
@@ -1104,11 +1108,40 @@ class ScriptLibraryPage(QWidget):
         self.unarchive_button.setEnabled(has_selection and self._navigator_key == "archived")
         self.trash_button.setEnabled(has_selection and not is_trash)
         self.favorite_button.setEnabled(has_selection and not is_trash)
+        self.chronicle_button.setEnabled(len(records) == 1)
         self.organize_button.setEnabled(
             has_selection and not is_trash and not any(record.is_archived for record in records)
         )
         self.restore_button.setEnabled(has_selection and is_trash)
         self.permanent_delete_button.setEnabled(has_selection and is_trash)
+
+    def open_chronicle(self) -> None:
+        records = self._selected_records()
+        if len(records) != 1:
+            QMessageBox.information(
+                self, "Chronicle history", "Select one script record to view its history."
+            )
+            return
+        from scarab.ui.chronicle import ChronicleDialog
+
+        record = records[0]
+        try:
+            dialog = ChronicleDialog(
+                self.database,
+                self.catalog,
+                "script",
+                record.id,
+                self._settings,
+                self.theme_provider,
+                self,
+                allow_restore=not self.editor_workspace.has_unsaved_changes(record.id),
+            )
+        except (CatalogError, SQLAlchemyError) as error:
+            QMessageBox.warning(self, "Chronicle history unavailable", str(error))
+            return
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.editor_workspace.refresh_record(record.id, reload_source=True)
+            self.refresh(select_id=record.id)
 
     def _open_selected(self, *_: object) -> None:
         records = self._selected_records()

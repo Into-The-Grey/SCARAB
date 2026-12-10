@@ -13,3 +13,8 @@ boxes, checkboxes, tables, splitters, and menus. The ordinary source editor is a
 revision history is read-only except for an explicit restore action. Research documentation
 uses a separate editor without an executable-source field. See the [component manifest](component-manifest.json)
 and [editor design](EDITOR_DESIGN.md) for contracts and boundaries.
+
+The Chronicle workspace adds a read-only snapshot/comparison panel, revision navigator,
+timeline, annotation editor, integrity findings, and filterable audit explorer. Chronicle
+controls use persisted preferences and existing semantic Carbon theme tokens. Research
+snapshots remain documentation-only.

@@ -23,6 +23,10 @@ class ScriptTemplate:
     expected_behavior: str
     review_status: ReviewStatus
 
+    @property
+    def supported_boards(self) -> tuple[str, ...]:
+        return (self.platform,)
+
 
 @dataclass(frozen=True, slots=True)
 class ResearchTemplate:
@@ -185,6 +189,9 @@ def create_script_from_template(
         category_id=template.category_id,
         platform=template.platform,
         source_text=template.source_text,
+        supported_boards=template.supported_boards,
+        required_libraries=template.required_libraries,
+        expected_behavior=template.expected_behavior,
         risk_level=template.risk_level,
         review_status=template.review_status,
         change_summary=f"Created from built-in template: {template.name}",
