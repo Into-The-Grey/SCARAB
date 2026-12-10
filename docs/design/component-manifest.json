@@ -95,6 +95,62 @@
         "icon": "checkmark",
         "theme": "gray100"
       }
+    },
+    {
+      "name": "SourceEditor",
+      "source": "src/scarab/ui/editor.py",
+      "purpose": "Edit ordinary Arduino source with native Qt text controls and semantic highlighting.",
+      "props": {
+        "theme": "Existing Carbon theme",
+        "font_size": "Persisted code-font size",
+        "indentation_width": "Persisted spaces-per-indent setting",
+        "read_only": "Optional non-editable mode"
+      },
+      "states": ["default", "modified", "read-only", "focused"],
+      "accessibility": {
+        "name": "Arduino C++ source editor",
+        "description": "Ordinary source only; restricted research does not open here.",
+        "keyboard": "Uses native QPlainTextEdit editing and navigation behavior."
+      },
+      "example": {
+        "theme": "gray100",
+        "font_size": 14,
+        "indentation_width": 4,
+        "read_only": false
+      }
+    },
+    {
+      "name": "RevisionHistoryDialog",
+      "source": "src/scarab/ui/editor_workspace.py",
+      "purpose": "Preview and compare immutable revisions and restore one as a new revision.",
+      "props": {
+        "allow_restore": "False while the open document has unsaved changes"
+      },
+      "states": ["preview", "comparison", "restore-disabled", "restore-confirmation"],
+      "accessibility": {
+        "preview": "Read-only source snapshot with a named accessible editor.",
+        "selection": "Revision rows support selecting one for preview or two for comparison."
+      },
+      "example": {
+        "allow_restore": true
+      }
+    },
+    {
+      "name": "ResearchDocumentationEditor",
+      "source": "src/scarab/ui/research.py",
+      "purpose": "Edit defensive research metadata without an executable source field.",
+      "props": {
+        "record": "Separate documentation-only ResearchRecord"
+      },
+      "states": ["empty", "editing", "saved", "exporting"],
+      "accessibility": {
+        "fields": "Documentation fields have visible labels.",
+        "boundary": "The editor cannot convert a research record into a script."
+      },
+      "example": {
+        "title": "Defensive observation",
+        "risk_level": 5
+      }
     }
   ]
 }

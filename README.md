@@ -4,9 +4,10 @@ SCARAB (Script Catalog and Arduino Repository for Automation Builds) is a local-
 desktop foundation for organizing Arduino automation records, diagnostics, authorized
 security testing, and defensive research documentation.
 
-**Version:** 0.1.0  
-**Status:** Milestone 0.1 foundation. Hardware communication, source editing, compilation,
-firmware deployment, and operational payloads are intentionally not implemented.
+**Version:** 0.2.0
+
+**Status:** Local repository and native source editor. Compilation, firmware deployment,
+hardware control, and operational payloads are intentionally not implemented.
 
 SCARAB is an independent project and is not an IBM product or affiliated with IBM.
 
@@ -35,7 +36,7 @@ directory, never in the repository. See [development setup](docs/development/DEV
 ## Validate
 
 ```sh
-uv run scripts/check.sh
+./scripts/check.sh
 ```
 
 `scripts/check.sh` runs Ruff lint and format checks, then the automated tests with Qt's
@@ -45,18 +46,23 @@ offscreen platform. See the [testing guide](docs/development/TESTING_GUIDE.md).
 
 - [Application architecture](docs/architecture/APPLICATION_ARCHITECTURE.md)
 - [Database architecture](docs/architecture/DATABASE_ARCHITECTURE.md)
+- [Repository architecture](docs/architecture/REPOSITORY_ARCHITECTURE.md)
+- [Editor architecture](docs/architecture/EDITOR_ARCHITECTURE.md)
 - [Design system](docs/design/DESIGN_SYSTEM.md)
+- [Editor design](docs/design/EDITOR_DESIGN.md)
 - [Agent design guidance](DESIGN.md) and [component contracts](docs/design/component-manifest.json)
 - [Risk classification](docs/security/RISK_CLASSIFICATION.md)
+- [Research record boundaries](docs/security/RESEARCH_RECORD_BOUNDARIES.md)
 - [Decision register](docs/decisions/DECISION_REGISTER.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 ## Safety boundaries
 
-Risk classification and the "Pure Malice — Restricted Research" category are metadata
-for defensive review. Restricted records are non-executable and non-deployable; this
-milestone does not provide payload generation, firmware flashing, or hardware control.
-Do not use SCARAB to test systems without explicit authorization.
+Imported source is unreviewed, inert catalog data and is never executed by SCARAB.
+Restricted research is stored separately as documentation and cannot be opened in the
+source editor or exported as an `.ino` file. This milestone does not provide compilation,
+payload generation, firmware flashing, hardware control, or deployment. Do not use SCARAB
+to test systems without explicit authorization.
 
 ## Contributing
 

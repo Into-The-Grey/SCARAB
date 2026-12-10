@@ -19,6 +19,7 @@ class CategoryRecord(Base):
     name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     restricted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    system_defined: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
 
 class RiskRecord(Base):

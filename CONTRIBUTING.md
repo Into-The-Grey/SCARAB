@@ -8,14 +8,15 @@ and runtime data outside source unless they are approved, licensed application a
 
 ## Checks
 
-Run `uv run scripts/check.sh`. Tests use temporary SQLite databases and Qt's offscreen
+Run `./scripts/check.sh`. Tests use temporary SQLite databases and Qt's offscreen
 platform. Do not use a developer's real database in tests.
 
 ## Safety and scope
 
 Changes must preserve SCARAB's local-first behavior. This milestone is limited to interface,
-catalog metadata foundations, settings, and defensive documentation. Do not add operational
-payloads, automated attack generation, or firmware deployment under the 0.1.0 scope.
+catalog, editor, settings, and defensive documentation. Imported source remains untrusted
+and inert. Do not add script execution, operational payloads, automated attack generation,
+hardware control, or firmware deployment under the current scope.
 
 ## Licensing
 

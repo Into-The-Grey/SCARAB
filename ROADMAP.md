@@ -1,5 +1,20 @@
 # Roadmap
 
+## 0.2.0 — Repository and native editor
+
+- [x] Add persistent ordinary script records, tags, revisions, drafts, and separate research
+  documentation with migration and application-service restrictions.
+- [x] Add model/view library browsing, combined filters, favorites, bulk organization,
+  archival, Trash, restoration, and explicit permanent-deletion confirmation.
+- [x] Add the native Qt source editor, tabs, settings, autosave recovery, revision preview,
+  comparison, and restoration as a new revision.
+- [x] Add benign Arduino and documentation templates plus local UTF-8 import/export.
+- [x] Add focused repository/editor tests and measure key operations at 100, 1,000, and 10,000
+  records; results are in the [0.2.0 implementation report](docs/development/MILESTONE_0.2_IMPLEMENTATION_REPORT.md).
+- [ ] Run CI on Windows and Linux; current implementation checks run on the local macOS host.
+- [ ] Complete manual visual review across all themes and supported display scales.
+- [ ] Complete manual screen-reader, keyboard, and native accessibility verification.
+
 ## 0.1.0 — Foundation and interface architecture
 
 - [x] Establish the local-first Qt application, SQLite migrations, settings, categories, and risks.
@@ -13,11 +28,10 @@
 
 ## Future milestones (require owner approval)
 
-- Script-record schema, safe import/export, and library CRUD.
-- Authorized engagement documentation workflows.
+- Advanced revision history, branching, and merge workflows (v0.3.0 — CHRONICLE).
 - Hardware discovery and diagnostic integration with explicit user confirmation.
-- Source editing, compilation, and any firmware-related capability only after a separate
+- Compilation, device control, and any firmware-related capability only after a separate
   safety and authorization design review.
 
 Restricted research remains documentation-only. No operational attack payload generation,
-execution, or firmware deployment is planned in 0.1.0.
+execution, or firmware deployment is planned.

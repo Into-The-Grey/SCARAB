@@ -53,6 +53,7 @@ def test_navigation_and_empty_states_are_real_views(qtbot, database, tmp_path):
     assert isinstance(library, ScriptLibraryPage)
     window.navigate("script-library")
     library.search.setText("<b>missing</b>")
+    qtbot.waitUntil(lambda: library.empty_state.heading.text() == "No matching records")
     assert library.empty_state.heading.text() == "No matching records"
     assert library.empty_state.message.text() == (
         'No script records match "<b>missing</b>". Clear search or adjust filters.'
