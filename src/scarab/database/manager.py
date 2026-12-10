@@ -1,0 +1,119 @@
+"""SQLite engine, migrations, seeding, and transaction boundaries."""
+
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import Engine, create_engine, event, text
+from sqlalchemy.engine import URL
+from sqlalchemy.orm import Session, sessionmaker
+
+from scarab.config import default_database_path
+from scarab.models.classifications import CATEGORIES, RISK_CLASSIFICATIONS
+from scarab.models.entities import AppSetting, AuditEvent, CategoryRecord, RiskRecord
+
+
+class DatabaseManager:
+    def __init__(self, path: Path | None = None) -> None:
+        self.path = (path or default_database_path()).expanduser()
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.engine = self._create_engine(self.path)
+        self._session_factory = sessionmaker(bind=self.engine, expire_on_commit=False)
+
+    @staticmethod
+    def _create_engine(path: Path) -> Engine:
+        engine = create_engine(
+            URL.create("sqlite", database=str(path)),
+            connect_args={"check_same_thread": False},
+        )
+
+        @event.listens_for(engine, "connect")
+        def enable_foreign_keys(connection: sqlite3.Connection, _: object) -> None:
+            connection.execute("PRAGMA foreign_keys=ON")
+
+        return engine
+
+    def _alembic_config(self) -> Config:
+        root = Path(__file__).resolve().parents[3]
+        config = Config(str(root / "alembic.ini"))
+        config.set_main_option("script_location", str(root / "migrations"))
+        url = URL.create("sqlite", database=str(self.path)).render_as_string(hide_password=False)
+        config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
+        return config
+
+    def migrate(self) -> None:
+        try:
+            command.upgrade(self._alembic_config(), "head")
+        except Exception:
+            self.engine.dispose()
+            raise
+
+    def initialize(self) -> None:
+        self.migrate()
+        with self.session_scope() as session:
+            for category in CATEGORIES:
+                session.merge(
+                    CategoryRecord(
+                        identifier=category.identifier.value,
+                        name=category.name,
+                        description=category.description,
+                        restricted=category.restricted,
+                    )
+                )
+            for risk in RISK_CLASSIFICATIONS:
+                session.merge(
+                    RiskRecord(
+                        level=int(risk.level),
+                        identifier=risk.identifier,
+                        label=risk.label,
+                        description=risk.description,
+                        color_token=risk.color_token,
+                        icon=risk.icon,
+                        review_requirement=risk.review_requirement,
+                        research_restriction=risk.research_restriction,
+                    )
+                )
+
+    @contextmanager
+    def session_scope(self) -> Iterator[Session]:
+        session = self._session_factory()
+        try:
+            with session.begin():
+                yield session
+        finally:
+            session.close()
+
+    def health_check(self) -> bool:
+        with self.engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+            return True
+
+    def schema_version(self) -> str:
+        with self.engine.connect() as connection:
+            row = connection.execute(
+                text("SELECT version_num FROM alembic_version LIMIT 1")
+            ).first()
+        return str(row[0]) if row else "unversioned"
+
+    def close(self) -> None:
+        self.engine.dispose()
+
+    def record_event(self, event_type: str, details: str) -> None:
+        with self.session_scope() as session:
+            session.add(AuditEvent(event_type=event_type, details=details))
+
+    def read_setting(self, key: str, default: str | None = None) -> str | None:
+        with self.session_scope() as session:
+            record = session.get(AppSetting, key)
+            return record.value if record is not None else default
+
+    def write_setting(self, key: str, value: str) -> None:
+        with self.session_scope() as session:
+            current = session.get(AppSetting, key)
+            if current is None:
+                session.add(AppSetting(key=key, value=value))
+            else:
+                current.value = value

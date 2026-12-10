@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "components": [
+    {
+      "name": "EmptyState",
+      "source": "src/scarab/ui/components.py",
+      "purpose": "Explain a first-use or empty state without fabricating data.",
+      "props": {
+        "title": "Visible state heading",
+        "message": "Plain-text explanation",
+        "icon": "Carbon icon identifier; decorative when the text explains the state"
+      },
+      "states": ["first-use", "no-results", "no-selection"],
+      "accessibility": {
+        "text": "Heading and message are readable Qt labels.",
+        "icon": "Decorative; never the sole source of meaning."
+      },
+      "example": {
+        "title": "No script records",
+        "message": "The catalog is ready. This milestone does not seed demonstration scripts."
+      }
+    },
+    {
+      "name": "RiskTag",
+      "source": "src/scarab/ui/components.py",
+      "purpose": "Show the named risk classification with its review restrictions.",
+      "props": {
+        "definition": "Canonical RiskDefinition",
+        "theme": "Carbon theme used to resolve semantic colors"
+      },
+      "states": ["default"],
+      "accessibility": {
+        "name": "Risk classification: <classification label>",
+        "color": "Label text and a detailed tooltip accompany the background color."
+      },
+      "example": {
+        "definition": "Authorized Testing",
+        "theme": "gray100"
+      }
+    },
+    {
+      "name": "IconButton",
+      "source": "src/scarab/ui/components.py",
+      "purpose": "Provide a named action represented by an icon.",
+      "props": {
+        "label": "Accessible name and tooltip",
+        "icon_name": "Carbon icon identifier",
+        "parent": "Optional QWidget parent"
+      },
+      "states": ["default", "hover", "focus", "disabled"],
+      "accessibility": {
+        "name": "Required visible-to-assistive-technology label and tooltip.",
+        "keyboard": "Uses QPushButton keyboard activation."
+      },
+      "example": {
+        "label": "Open settings",
+        "icon_name": "settings"
+      }
+    },
+    {
+      "name": "SectionHeading",
+      "source": "src/scarab/ui/components.py",
+      "purpose": "Render a section title and optional supporting description.",
+      "props": {
+        "title": "Visible section title",
+        "description": "Optional supporting text"
+      },
+      "states": ["default", "long-description"],
+      "accessibility": {
+        "text": "Title and description are exposed as Qt labels; native heading-role support requires platform verification."
+      },
+      "example": {
+        "title": "Script Library",
+        "description": "Catalog records are stored locally on this device."
+      }
+    },
+    {
+      "name": "InlineStatus",
+      "source": "src/scarab/ui/components.py",
+      "purpose": "Show a named status with both a text value and icon.",
+      "props": {
+        "label": "Status subject",
+        "value": "Readable status value",
+        "icon": "Carbon icon identifier",
+        "theme": "Carbon theme used to resolve semantic icon colors"
+      },
+      "states": ["default"],
+      "accessibility": {
+        "color": "Status meaning is conveyed by text, not color alone.",
+        "icon": "Supplementary to the readable status text."
+      },
+      "example": {
+        "label": "Database",
+        "value": "Connected",
+        "icon": "checkmark",
+        "theme": "gray100"
+      }
+    }
+  ]
+}

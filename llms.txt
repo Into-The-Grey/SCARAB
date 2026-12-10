@@ -1,0 +1,18 @@
+# SCARAB
+
+SCARAB is a local-first Python/PySide6 desktop foundation. Its design system adapts IBM
+Carbon principles to native Qt widgets.
+
+## Start here
+
+- [Project overview](README.md)
+- [Agent design rules](DESIGN.md)
+- [Design system](docs/design/DESIGN_SYSTEM.md)
+- [Theme tokens](docs/design/THEME_TOKENS.md)
+- [Typography](docs/design/TYPOGRAPHY.md)
+- [Component contracts](docs/design/component-manifest.json)
+- [Application architecture](docs/architecture/APPLICATION_ARCHITECTURE.md)
+- [Decision register](docs/decisions/DECISION_REGISTER.md)
+
+Use existing token sources and components. Preserve local-first behavior and the documented
+non-executable, non-deployable boundary for restricted research.

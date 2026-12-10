@@ -1,0 +1,46 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Install development dependencies",
+      "type": "shell",
+      "command": "uv sync --extra dev",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run SCARAB",
+      "type": "shell",
+      "command": "uv run scarab",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run tests",
+      "type": "shell",
+      "command": "uv run pytest",
+      "options": {
+        "env": {
+          "QT_QPA_PLATFORM": "offscreen"
+        }
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Run Ruff checks",
+      "type": "shell",
+      "command": "uv run ruff check .",
+      "problemMatcher": []
+    },
+    {
+      "label": "Format source code",
+      "type": "shell",
+      "command": "uv run ruff format .",
+      "problemMatcher": []
+    },
+    {
+      "label": "Apply database migrations",
+      "type": "shell",
+      "command": "uv run alembic upgrade head",
+      "problemMatcher": []
+    }
+  ]
+}

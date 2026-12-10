@@ -1,0 +1,33 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Launch SCARAB",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "scarab",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    },
+    {
+      "name": "Debug SCARAB",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "scarab",
+      "console": "integratedTerminal",
+      "justMyCode": false
+    },
+    {
+      "name": "Run automated tests",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-q", "tests"],
+      "console": "integratedTerminal",
+      "env": {
+        "QT_QPA_PLATFORM": "offscreen"
+      },
+      "justMyCode": false
+    }
+  ]
+}
