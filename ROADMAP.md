@@ -1,5 +1,23 @@
 # Roadmap
 
+## 0.3.0 — CHRONICLE history, comparison, and audit
+
+- [x] Add provenance, immutable checksummed script history, documentation-only research
+  revisions, and additive migration coverage.
+- [x] Add text/metadata comparison, snapshots, revision titles, checkpoints, bookmarks,
+  annotations, filtered timelines, and restore-as-new-revision safeguards.
+- [x] Add read-only integrity verification and a paginated, filterable audit explorer with
+  sanitized JSON export.
+- [x] Integrate Chronicle into script and Research Vault workflows, add keyboard access and
+  persisted comparison settings, and document architecture and results.
+- [x] Run the local quality gate, lockfile check, package build, and measured 100/1,000/10,000
+  record/revision/audit workloads.
+- [x] Audit the original milestone requirements; verify structured template metadata,
+  non-destructive retention estimates, dashboard controls and cancellation, search-index
+  consistency, live comparison themes, and the requested acceptance workloads.
+- [ ] Run CI on Windows and Linux and perform manual visual, keyboard, screen-reader, and
+  assistive-technology verification; review remaining original shortcut assignments.
+
 ## 0.2.0 — Repository and native editor
 
 - [x] Add persistent ordinary script records, tags, revisions, drafts, and separate research
@@ -28,7 +46,7 @@
 
 ## Future milestones (require owner approval)
 
-- Advanced revision history, branching, and merge workflows (v0.3.0 — CHRONICLE).
+- Advanced revision branching and merge workflows.
 - Hardware discovery and diagnostic integration with explicit user confirmation.
 - Compilation, device control, and any firmware-related capability only after a separate
   safety and authorization design review.

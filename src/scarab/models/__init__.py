@@ -8,15 +8,26 @@ from scarab.models.catalog import (
     ScriptRevisionRecord,
     TagRecord,
 )
+from scarab.models.chronicle import (
+    HistoryCheckpointRecord,
+    RevisionAnnotationRecord,
+    RevisionBookmarkRecord,
+    RevisionTitleRecord,
+)
 from scarab.models.entities import AppSetting, AuditEvent, CategoryRecord, RiskRecord
-from scarab.models.research import ResearchRecord
+from scarab.models.research import ResearchRecord, ResearchRevisionRecord
 
 __all__ = [
     "AppSetting",
     "AuditEvent",
     "Base",
     "CategoryRecord",
+    "HistoryCheckpointRecord",
     "ResearchRecord",
+    "ResearchRevisionRecord",
+    "RevisionAnnotationRecord",
+    "RevisionBookmarkRecord",
+    "RevisionTitleRecord",
     "ReviewStatus",
     "RiskRecord",
     "ScriptDraftRecord",

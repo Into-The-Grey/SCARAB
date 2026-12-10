@@ -172,7 +172,15 @@ class MainWindow(QMainWindow):
             return page
         if identifier == "research-vault":
             catalog = CatalogService(self.database)
-            return ResearchVaultPage(catalog, ScriptFileService(catalog, self.database))
+            return ResearchVaultPage(
+                catalog,
+                ScriptFileService(catalog, self.database),
+                database=self.database,
+                settings=self.settings,
+                theme_provider=lambda: self.theme_manager.resolve(
+                    self.theme_manager.selected_theme
+                ),
+            )
         if identifier == "categories":
             return CategoriesPage()
         if identifier == "audit-logs":
@@ -285,6 +293,10 @@ class MainWindow(QMainWindow):
         search_action.triggered.connect(self._focus_library_search)
         view_menu.addSeparator()
         view_menu.addAction(search_action)
+        history_action = QAction("Open Chronicle history", self)
+        history_action.setShortcuts([QKeySequence("Ctrl+Shift+H"), QKeySequence("Meta+Shift+H")])
+        history_action.triggered.connect(self._open_chronicle)
+        view_menu.addAction(history_action)
 
     def _library_page(self) -> ScriptLibraryPage | None:
         page = self._pages.get("script-library")
@@ -384,6 +396,15 @@ class MainWindow(QMainWindow):
             self.navigate("script-library")
             page.search.setFocus()
 
+    def _open_chronicle(self) -> None:
+        page = self.stack.currentWidget()
+        if isinstance(page, ResearchVaultPage):
+            page.open_chronicle()
+            return
+        library = self._library_page()
+        if library is not None:
+            library.open_chronicle()
+
     def _open_research_record(self, identifier: str) -> None:
         self.navigate("research-vault")
         page = self._pages["research-vault"]
@@ -423,7 +444,6 @@ class MainWindow(QMainWindow):
         for identifier, button in self._nav_buttons.items():
             button.setChecked(identifier == page_id)
         self.settings.set("navigation.current_page", page_id)
-        self.database.record_event("navigation", f"Opened {title}")
 
     def _search_library(self) -> None:
         self.navigate("script-library")

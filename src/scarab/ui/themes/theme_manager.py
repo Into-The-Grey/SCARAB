@@ -50,9 +50,9 @@ class ThemeManager(QObject):
         palette.setColor(
             QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text, QColor(tokens["text-disabled"])
         )
+        self._selected = theme
         application.setPalette(palette)
         application.setStyleSheet(self.stylesheet(tokens))
-        self._selected = theme
         self.theme_changed.emit(theme.value)
 
     @staticmethod

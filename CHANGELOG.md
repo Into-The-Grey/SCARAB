@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Added immutable revision provenance, checksums, predecessor links, and separate research-document revisions.
+- Added the Chronicle history workspace with text/metadata comparison, snapshots, timeline, checkpoints, bookmarks, annotations, and safe restore-as-new-revision.
+- Added read-only integrity verification and a paginated, filterable audit explorer with sanitized JSON export.
+- Preserved restricted research as documentation-only data with no executable source or conversion path.
+- Added Chronicle comparison preferences, migration coverage, and focused UI/service regression tests.
+
 ## 0.2.0
 
 - Added the local script repository, metadata inspector, tags, favorites, filters, Trash, and

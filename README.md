@@ -4,10 +4,11 @@ SCARAB (Script Catalog and Arduino Repository for Automation Builds) is a local-
 desktop foundation for organizing Arduino automation records, diagnostics, authorized
 security testing, and defensive research documentation.
 
-**Version:** 0.2.0
+**Version:** 0.3.0
 
-**Status:** Local repository and native source editor. Compilation, firmware deployment,
-hardware control, and operational payloads are intentionally not implemented.
+**Status:** Local repository, native source editor, and CHRONICLE history workspace.
+Compilation, firmware deployment, hardware control, and operational payloads are
+intentionally not implemented.
 
 SCARAB is an independent project and is not an IBM product or affiliated with IBM.
 

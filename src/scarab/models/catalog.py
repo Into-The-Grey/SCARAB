@@ -89,6 +89,9 @@ class ScriptRecord(Base):
     platform: Mapped[str] = mapped_column(String(100), nullable=False, default="Any")
     language: Mapped[str] = mapped_column(String(60), nullable=False, default="Arduino C++")
     source_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    supported_boards: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    required_libraries: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    expected_behavior: Mapped[str] = mapped_column(Text, nullable=False, default="")
     risk_level: Mapped[int | None] = mapped_column(
         ForeignKey("risk_classifications.level", ondelete="RESTRICT")
     )
@@ -134,11 +137,20 @@ class ScriptRevisionRecord(Base):
         ForeignKey("scripts.id", ondelete="CASCADE"), nullable=False
     )
     revision_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    previous_revision_id: Mapped[str | None] = mapped_column(
+        ForeignKey("script_revisions.id", ondelete="SET NULL")
+    )
+    author_label: Mapped[str | None] = mapped_column(String(120))
+    creation_reason: Mapped[str] = mapped_column(String(32), nullable=False, default="manual_save")
+    restoration_source_id: Mapped[str | None] = mapped_column(
+        ForeignKey("script_revisions.id", ondelete="SET NULL")
+    )
     source_snapshot: Mapped[str] = mapped_column(Text, nullable=False)
     metadata_snapshot: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     change_summary: Mapped[str] = mapped_column(String(500), nullable=False, default="")
     content_checksum: Mapped[str] = mapped_column(String(64), nullable=False)
+    metadata_checksum: Mapped[str | None] = mapped_column(String(64))
     script: Mapped[ScriptRecord] = relationship(back_populates="revisions")
 
 

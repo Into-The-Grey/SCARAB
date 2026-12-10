@@ -41,14 +41,18 @@ refreshes to show any earlier successful updates.
 ## Change history
 
 Each committed content or metadata change creates a sequential `ScriptRevisionRecord` with a
-source snapshot, metadata snapshot, UTC timestamp, optional summary, and SHA-256 checksum.
-Unchanged saves do not create a revision. `ScriptDraftRecord` is separate and records a base
-revision so stale drafts cannot silently overwrite newer content. Revision restore creates a
-new revision from the selected snapshot; existing history is retained.
+source snapshot, metadata snapshot, UTC timestamp, author/reason provenance, predecessor
+reference, optional summary, and SHA-256 checksums. Unchanged saves do not create a revision.
+`ScriptDraftRecord` is separate and records a base revision so stale drafts cannot silently
+overwrite newer content. Revision restore creates a new revision from the selected snapshot;
+existing history is retained. Current classification and review status are preserved on restore.
 
-`RevisionHistoryDialog` presents read-only snapshots, a basic two-revision text diff, and
-restore. Restore is disabled while the current editor contains unsaved modifications.
-Advanced branching and merge workflows are deferred to a future milestone.
+`ChronicleDialog` presents read-only snapshots, source/documentation and metadata comparisons,
+a filterable record timeline, checkpoints, bookmarks, annotations, and integrity results.
+Mutable titles and references are stored separately from protected snapshots. Research history
+contains metadata only and has no path to a source editor or executable export. See
+[Chronicle architecture](CHRONICLE_ARCHITECTURE.md) for integrity, audit, and comparison details.
+Advanced branching and merge workflows remain deferred.
 
 ## Audit trail
 

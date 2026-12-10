@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from scarab.database.manager import DatabaseManager
+from scarab.models.chronicle import RevisionReason
 from scarab.models.classifications import CategoryId, RiskLevel
 from scarab.models.research import ResearchRecord
 from scarab.services.catalog import MAX_SOURCE_BYTES, CatalogService, ScriptPolicyError
@@ -56,6 +57,7 @@ class ScriptFileService:
             risk_level=None,
             review_status="unreviewed",
             change_summary="Imported unreviewed .ino file",
+            creation_reason=RevisionReason.IMPORT,
         )
         self.database.record_event("record-imported", json.dumps({"record_id": record.id}))
         return record.id

@@ -24,6 +24,9 @@ The script catalog and source-editor boundaries are described in the
 [repository architecture](REPOSITORY_ARCHITECTURE.md) and
 [editor architecture](EDITOR_ARCHITECTURE.md). Restricted research is a separate
 documentation-only record type; see the [research boundary](../security/RESEARCH_RECORD_BOUNDARIES.md).
+Chronicle is a local service/UI layer over immutable revision snapshots and separate mutable
+references; it introduces no network or execution path. Its implementation decisions are in
+[Chronicle architecture](CHRONICLE_ARCHITECTURE.md).
 
 `platformdirs` selects the OS-specific data directory. Qt `QSettings` stores native window
 geometry and state; relational preferences are stored in SQLite.

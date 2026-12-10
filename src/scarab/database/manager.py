@@ -1,5 +1,6 @@
 """SQLite engine, migrations, seeding, and transaction boundaries."""
 
+import json
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -101,9 +102,66 @@ class DatabaseManager:
     def close(self) -> None:
         self.engine.dispose()
 
-    def record_event(self, event_type: str, details: str) -> None:
+    def record_event(
+        self,
+        event_type: str,
+        details: str,
+        *,
+        record_id: str | None = None,
+        revision_id: str | None = None,
+        event_category: str | None = None,
+        severity: str = "info",
+        result: str = "success",
+    ) -> None:
+        if record_id is None:
+            try:
+                parsed_details = json.loads(details)
+            except json.JSONDecodeError:
+                parsed_details = {}
+            if isinstance(parsed_details, dict):
+                candidate = parsed_details.get("record_id")
+                record_id = candidate if isinstance(candidate, str) else None
+                revision_candidate = parsed_details.get("revision_id")
+                revision_id = (
+                    revision_candidate if isinstance(revision_candidate, str) else revision_id
+                )
+        if event_category is None:
+            event_category = (
+                "Documentation"
+                if event_type.startswith("research-")
+                else "Revision"
+                if "revision" in event_type
+                else "Classification"
+                if "classification" in event_type
+                else "Review"
+                if "review" in event_type
+                else "Recovery"
+                if "draft" in event_type
+                else "Import"
+                if "import" in event_type
+                else "Export"
+                if "export" in event_type
+                else "Integrity"
+                if "integrity" in event_type
+                else "Settings"
+                if "setting" in event_type
+                else "Application"
+                if event_type == "application-started"
+                else "Repository"
+            )
         with self.session_scope() as session:
-            session.add(AuditEvent(event_type=event_type, details=details))
+            session.add(
+                AuditEvent(
+                    event_type=event_type,
+                    event_category=event_category,
+                    action=event_type,
+                    record_id=record_id,
+                    revision_id=revision_id,
+                    severity=severity,
+                    result=result,
+                    details=details,
+                )
+            )
 
     def read_setting(self, key: str, default: str | None = None) -> str | None:
         with self.session_scope() as session:

@@ -25,9 +25,10 @@ from scarab.models.catalog import (
     ScriptRevisionRecord,
     TagRecord,
 )
+from scarab.models.chronicle import RevisionReason
 from scarab.models.classifications import CategoryId, RiskLevel
 from scarab.models.entities import AuditEvent, CategoryRecord, utc_now
-from scarab.models.research import ResearchRecord
+from scarab.models.research import ResearchRecord, ResearchRevisionRecord
 
 LOGGER = logging.getLogger(__name__)
 MAX_SOURCE_BYTES = 2 * 1024 * 1024
@@ -104,6 +105,12 @@ def _validate_text_size(value: str, label: str, limit: int) -> None:
         raise ValueError(f"{label} exceeds the {limit}-byte limit.")
 
 
+def _validated_string_list(values: Sequence[str], label: str) -> list[str]:
+    if not all(isinstance(value, str) and value.strip() for value in values):
+        raise ValueError(f"{label} must contain non-empty text values.")
+    return list(dict.fromkeys(value.strip() for value in values))
+
+
 def _script_metadata(script: ScriptRecord) -> dict[str, object]:
     return {
         "name": script.name,
@@ -117,6 +124,9 @@ def _script_metadata(script: ScriptRecord) -> dict[str, object]:
         "is_favorite": script.is_favorite,
         "author": script.author,
         "notes": script.notes,
+        "supported_boards": json.loads(script.supported_boards),
+        "required_libraries": json.loads(script.required_libraries),
+        "expected_behavior": script.expected_behavior,
         "tag_ids": sorted(tag.id for tag in script.tags),
         "tags": sorted(tag.normalized_name for tag in script.tags),
     }
@@ -134,6 +144,75 @@ def _search_content(script: ScriptRecord) -> str:
         *(tag.name for tag in script.tags),
     ]
     return "\n".join(values).casefold()
+
+
+def _research_metadata(record: ResearchRecord) -> dict[str, object]:
+    return {
+        "title": record.title,
+        "description": record.description,
+        "observed_behavior": record.observed_behavior,
+        "risk_level": record.risk_level,
+        "reference_urls": json.loads(record.reference_urls),
+        "attack_ids": json.loads(record.attack_ids),
+        "defensive_observations": record.defensive_observations,
+        "detection_considerations": record.detection_considerations,
+        "mitigation_notes": record.mitigation_notes,
+        "review_status": record.review_status,
+        "research_restrictions": record.research_restrictions,
+    }
+
+
+def _create_research_revision(
+    session: Session,
+    record: ResearchRecord,
+    summary: str,
+    *,
+    reason: RevisionReason,
+    restoration_source_id: str | None = None,
+) -> ResearchRevisionRecord:
+    number = record.current_revision
+    previous_id = (
+        session.scalar(
+            select(ResearchRevisionRecord.id).where(
+                ResearchRevisionRecord.research_record_id == record.id,
+                ResearchRevisionRecord.revision_number == number - 1,
+            )
+        )
+        if number > 1
+        else None
+    )
+    snapshot = _json_text(_research_metadata(record))
+    revision = ResearchRevisionRecord(
+        research_record_id=record.id,
+        revision_number=number,
+        previous_revision_id=previous_id,
+        creation_reason=reason.value,
+        restoration_source_id=restoration_source_id,
+        metadata_snapshot=snapshot,
+        metadata_checksum=hashlib.sha256(snapshot.encode("utf-8")).hexdigest(),
+        change_summary=summary[:500],
+    )
+    session.add(revision)
+    session.flush()
+    session.add(
+        AuditEvent(
+            event_type="research-revision-created",
+            event_category="Revision",
+            action="research-revision-created",
+            record_id=record.id,
+            revision_id=revision.id,
+            severity="info",
+            result="success",
+            details=_json_text(
+                {
+                    "record_id": record.id,
+                    "revision_number": number,
+                    "change_summary": summary[:500],
+                }
+            ),
+        )
+    )
+    return revision
 
 
 class CatalogService:
@@ -154,7 +233,41 @@ class CatalogService:
         session: Session, event_type: str, record_id: str, **metadata: object
     ) -> None:
         details = {"record_id": record_id, **metadata}
-        session.add(AuditEvent(event_type=event_type, details=_json_text(details)))
+        category = (
+            "Documentation"
+            if event_type.startswith("research-")
+            else "Revision"
+            if "revision" in event_type
+            else "Classification"
+            if "classification" in event_type
+            else "Review"
+            if "review" in event_type
+            else "Recovery"
+            if "draft" in event_type
+            else "Import"
+            if "import" in event_type
+            else "Export"
+            if "export" in event_type
+            else "Checkpoint"
+            if "checkpoint" in event_type
+            else "Bookmark"
+            if "bookmark" in event_type
+            else "Annotation"
+            if "annotation" in event_type
+            else "Repository"
+        )
+        session.add(
+            AuditEvent(
+                event_type=event_type,
+                event_category=category,
+                action=event_type,
+                record_id=record_id,
+                revision_id=(str(metadata["revision_id"]) if metadata.get("revision_id") else None),
+                severity="info",
+                result="success",
+                details=_json_text(details),
+            )
+        )
 
     @staticmethod
     def _category(session: Session, category_id: str) -> CategoryRecord:
@@ -179,20 +292,46 @@ class CatalogService:
         session: Session,
         script: ScriptRecord,
         summary: str,
+        *,
+        reason: RevisionReason = RevisionReason.MANUAL_SAVE,
+        restoration_source_id: str | None = None,
     ) -> ScriptRevisionRecord:
         revision_number = script.current_revision
+        previous_revision_id = (
+            session.scalar(
+                select(ScriptRevisionRecord.id).where(
+                    ScriptRevisionRecord.script_id == script.id,
+                    ScriptRevisionRecord.revision_number == revision_number - 1,
+                )
+            )
+            if revision_number > 1
+            else None
+        )
+        metadata_snapshot = _json_text(_script_metadata(script))
         revision = ScriptRevisionRecord(
+            id=str(uuid4()),
             script_id=script.id,
             revision_number=revision_number,
+            previous_revision_id=previous_revision_id,
+            author_label=script.author,
+            creation_reason=reason.value,
+            restoration_source_id=restoration_source_id,
             source_snapshot=script.source_text,
-            metadata_snapshot=_json_text(_script_metadata(script)),
+            metadata_snapshot=metadata_snapshot,
             change_summary=summary[:500],
             content_checksum=hashlib.sha256(script.source_text.encode("utf-8")).hexdigest(),
+            metadata_checksum=hashlib.sha256(metadata_snapshot.encode("utf-8")).hexdigest(),
         )
         session.add(revision)
         session.add(
             AuditEvent(
                 event_type="revision-created",
+                event_category="Revision",
+                action="revision-created",
+                record_id=script.id,
+                revision_id=revision.id,
+                severity="info",
+                result="success",
                 details=_json_text(
                     {
                         "record_id": script.id,
@@ -232,17 +371,21 @@ class CatalogService:
                 "VALUES (:record_id, :name, :description, :tags, :category, :platform, "
                 ":notes, :source_text)"
             ),
-            {
-                "record_id": script.id,
-                "name": script.name,
-                "description": script.description,
-                "tags": " ".join(tag.name for tag in script.tags),
-                "category": script.category.name,
-                "platform": f"{script.platform} {script.language}",
-                "notes": script.notes,
-                "source_text": script.source_text,
-            },
+            cls.script_search_values(script),
         )
+
+    @staticmethod
+    def script_search_values(script: ScriptRecord) -> dict[str, str]:
+        return {
+            "record_id": script.id,
+            "name": script.name,
+            "description": script.description,
+            "tags": " ".join(tag.name for tag in script.tags),
+            "category": script.category.name,
+            "platform": f"{script.platform} {script.language}",
+            "notes": script.notes,
+            "source_text": script.source_text,
+        }
 
     @classmethod
     def _index_research(cls, session: Session, record: ResearchRecord) -> None:
@@ -262,19 +405,23 @@ class CatalogService:
                 ":reference_urls, :defensive_observations, :detection_considerations, "
                 ":mitigation_notes, :research_restrictions)"
             ),
-            {
-                "record_id": record.id,
-                "title": record.title,
-                "description": record.description,
-                "observed_behavior": record.observed_behavior,
-                "attack_ids": " ".join(json.loads(record.attack_ids)),
-                "reference_urls": " ".join(json.loads(record.reference_urls)),
-                "defensive_observations": record.defensive_observations,
-                "detection_considerations": record.detection_considerations,
-                "mitigation_notes": record.mitigation_notes,
-                "research_restrictions": record.research_restrictions,
-            },
+            cls.research_search_values(record),
         )
+
+    @staticmethod
+    def research_search_values(record: ResearchRecord) -> dict[str, str]:
+        return {
+            "record_id": record.id,
+            "title": record.title,
+            "description": record.description,
+            "observed_behavior": record.observed_behavior,
+            "attack_ids": " ".join(json.loads(record.attack_ids)),
+            "reference_urls": " ".join(json.loads(record.reference_urls)),
+            "defensive_observations": record.defensive_observations,
+            "detection_considerations": record.detection_considerations,
+            "mitigation_notes": record.mitigation_notes,
+            "research_restrictions": record.research_restrictions,
+        }
 
     @staticmethod
     def _fts_ids(session: Session, table_name: str, query: str) -> set[str] | None:
@@ -309,13 +456,20 @@ class CatalogService:
         review_status: ReviewStatus | str = ReviewStatus.UNREVIEWED,
         author: str | None = None,
         notes: str = "",
+        supported_boards: Sequence[str] = (),
+        required_libraries: Sequence[str] = (),
+        expected_behavior: str = "",
         tags: Iterable[str] = (),
         change_summary: str = "Initial save",
+        creation_reason: RevisionReason = RevisionReason.INITIAL,
     ) -> ScriptRecord:
         clean_name = name.strip()
         if not clean_name:
             raise ValueError("Script name is required.")
         _validate_text_size(source_text, "Source", MAX_SOURCE_BYTES)
+        _validate_text_size(expected_behavior, "Expected behavior", MAX_DOCUMENT_BYTES)
+        boards = _validated_string_list(supported_boards, "Supported boards")
+        libraries = _validated_string_list(required_libraries, "Required libraries")
         normalized_risk = _risk_value(risk_level)
         self._validate_risk(normalized_risk)
         status = _review_value(review_status)
@@ -332,6 +486,9 @@ class CatalogService:
                 platform=platform.strip() or "Any",
                 language=language.strip() or "Arduino C++",
                 source_text=source_text,
+                supported_boards=_json_text(boards),
+                required_libraries=_json_text(libraries),
+                expected_behavior=expected_behavior.strip(),
                 risk_level=normalized_risk,
                 review_status=status,
                 author=author.strip() if author else None,
@@ -347,7 +504,7 @@ class CatalogService:
                     raise ValueError("One or more selected tags do not exist.")
                 script.tags = tag_rows
             session.flush()
-            self._create_revision(session, script, change_summary)
+            self._create_revision(session, script, change_summary, reason=creation_reason)
             self._index_script(session, script)
             self._record_event(session, "record-created", identifier, fields=["metadata", "source"])
             session.flush()
@@ -374,11 +531,16 @@ class CatalogService:
         change_summary: str = "Updated record",
         tag_ids: Iterable[str] | None = None,
         is_favorite: bool | None = None,
+        supported_boards: Sequence[str] | None = None,
+        required_libraries: Sequence[str] | None = None,
+        expected_behavior: str | None = None,
     ) -> ScriptRecord:
         clean_name = name.strip()
         if not clean_name:
             raise ValueError("Script name is required.")
         _validate_text_size(source_text, "Source", MAX_SOURCE_BYTES)
+        if expected_behavior is not None:
+            _validate_text_size(expected_behavior, "Expected behavior", MAX_DOCUMENT_BYTES)
         normalized_risk = _risk_value(risk_level)
         self._validate_risk(normalized_risk)
         status = _review_value(review_status)
@@ -405,6 +567,16 @@ class CatalogService:
             script.platform = platform.strip() or "Any"
             script.language = language.strip() or "Arduino C++"
             script.source_text = source_text
+            if supported_boards is not None:
+                script.supported_boards = _json_text(
+                    _validated_string_list(supported_boards, "Supported boards")
+                )
+            if required_libraries is not None:
+                script.required_libraries = _json_text(
+                    _validated_string_list(required_libraries, "Required libraries")
+                )
+            if expected_behavior is not None:
+                script.expected_behavior = expected_behavior.strip()
             script.risk_level = normalized_risk
             script.review_status = status
             script.notes = notes
@@ -422,7 +594,16 @@ class CatalogService:
             new_metadata = _json_text(_script_metadata(script))
             if old_source != source_text or old_metadata != new_metadata:
                 script.current_revision += 1
-                self._create_revision(session, script, change_summary)
+                self._create_revision(
+                    session,
+                    script,
+                    change_summary,
+                    reason=(
+                        RevisionReason.MANUAL_SAVE
+                        if old_source != source_text
+                        else RevisionReason.METADATA_UPDATE
+                    ),
+                )
             self._index_script(session, script)
             changed_fields = [
                 field
@@ -493,6 +674,9 @@ class CatalogService:
                 platform=source.platform,
                 language=source.language,
                 source_text=source.source_text,
+                supported_boards=source.supported_boards,
+                required_libraries=source.required_libraries,
+                expected_behavior=source.expected_behavior,
                 risk_level=source.risk_level,
                 review_status=ReviewStatus.UNREVIEWED.value,
                 is_favorite=False,
@@ -505,7 +689,12 @@ class CatalogService:
                 raise ValueError("Duplicate record name is required.")
             session.add(duplicate)
             session.flush()
-            self._create_revision(session, duplicate, f"Duplicated from {source.id}")
+            self._create_revision(
+                session,
+                duplicate,
+                f"Duplicated from {source.id}",
+                reason=RevisionReason.INITIAL,
+            )
             self._index_script(session, duplicate)
             self._record_event(session, "record-duplicated", duplicate.id, source_id=source.id)
             session.flush()
@@ -607,7 +796,9 @@ class CatalogService:
                 script.tags = tags
                 script.modified_at = utc_now()
                 script.current_revision += 1
-                self._create_revision(session, script, "Updated tags")
+                self._create_revision(
+                    session, script, "Updated tags", reason=RevisionReason.METADATA_UPDATE
+                )
                 self._index_script(session, script)
                 self._record_event(
                     session, "record-tags-changed", identifier, tag_ids=list(unique_ids)
@@ -671,7 +862,12 @@ class CatalogService:
                 for script in tag.scripts:
                     self._index_script(session, script)
                     script.current_revision += 1
-                    self._create_revision(session, script, "Updated tag metadata")
+                    self._create_revision(
+                        session,
+                        script,
+                        "Updated tag metadata",
+                        reason=RevisionReason.METADATA_UPDATE,
+                    )
                     self._record_event(session, "record-tags-changed", script.id, tag_id=identifier)
                 self._record_event(session, "tag-renamed", identifier, name=clean_name)
                 session.flush()
@@ -688,7 +884,9 @@ class CatalogService:
                 script.tags.remove(tag)
                 script.modified_at = utc_now()
                 script.current_revision += 1
-                self._create_revision(session, script, "Removed tag")
+                self._create_revision(
+                    session, script, "Removed tag", reason=RevisionReason.METADATA_UPDATE
+                )
                 self._index_script(session, script)
                 self._record_event(session, "record-tags-changed", script.id, tag_id=identifier)
             self._record_event(session, "tag-deleted", identifier, name=tag.name)
@@ -756,7 +954,12 @@ class CatalogService:
             )
             for script in scripts:
                 script.current_revision += 1
-                self._create_revision(session, script, "Updated category metadata")
+                self._create_revision(
+                    session,
+                    script,
+                    "Updated category metadata",
+                    reason=RevisionReason.METADATA_UPDATE,
+                )
                 self._index_script(session, script)
                 self._record_event(session, "category-changed", script.id, category_id=identifier)
             self._record_event(session, "category-renamed", identifier, name=clean_name)
@@ -895,7 +1098,13 @@ class CatalogService:
             )
         )
 
-    def restore_revision(self, identifier: str, revision_number: int) -> ScriptRecord:
+    def restore_revision(
+        self,
+        identifier: str,
+        revision_number: int,
+        *,
+        restore_metadata: bool = False,
+    ) -> ScriptRecord:
         with self._database.session_scope() as session:
             script = session.scalar(self._script_query().where(ScriptRecord.id == identifier))
             revision = session.scalar(
@@ -914,15 +1123,34 @@ class CatalogService:
                 raise ScriptPolicyError(
                     "Restore or unarchive the record before restoring a revision."
                 )
-            metadata = json.loads(revision.metadata_snapshot)
-            self._apply_draft_metadata(session, script, metadata)
+            old_metadata = _json_text(_script_metadata(script))
+            if restore_metadata:
+                metadata = json.loads(revision.metadata_snapshot)
+                metadata["risk_level"] = script.risk_level
+                metadata["review_status"] = script.review_status
+                self._apply_draft_metadata(session, script, metadata)
+            changed = script.source_text != revision.source_snapshot
             script.source_text = revision.source_snapshot
+            changed = changed or old_metadata != _json_text(_script_metadata(script))
+            if not changed:
+                return script
             script.current_revision += 1
             script.modified_at = utc_now()
-            self._create_revision(session, script, f"Restored from revision {revision_number}")
+            restored = self._create_revision(
+                session,
+                script,
+                f"Restored from revision {revision_number}",
+                reason=RevisionReason.RESTORATION,
+                restoration_source_id=revision.id,
+            )
             self._index_script(session, script)
             self._record_event(
-                session, "revision-restored", identifier, source_revision=revision_number
+                session,
+                "revision-restored",
+                identifier,
+                revision_id=restored.id,
+                source_revision=revision_number,
+                restored_metadata=restore_metadata,
             )
             session.flush()
             return script
@@ -1000,7 +1228,12 @@ class CatalogService:
                 if changed:
                     script.current_revision += 1
                     script.modified_at = utc_now()
-                    self._create_revision(session, script, "Recovered autosaved draft")
+                    self._create_revision(
+                        session,
+                        script,
+                        "Recovered autosaved draft",
+                        reason=RevisionReason.MANUAL_SAVE,
+                    )
                 session.delete(draft)
                 script.is_draft = False
                 self._index_script(session, script)
@@ -1036,6 +1269,9 @@ class CatalogService:
             "is_favorite",
             "author",
             "notes",
+            "supported_boards",
+            "required_libraries",
+            "expected_behavior",
             "tag_ids",
             "tags",
         }
@@ -1054,11 +1290,20 @@ class CatalogService:
         status = _review_value(str(metadata.get("review_status", script.review_status)))
         if status == ReviewStatus.ARCHIVED.value:
             raise ValueError("A draft cannot archive a record.")
-        for field in ("description", "platform", "language", "notes"):
+        for field in ("description", "platform", "language", "notes", "expected_behavior"):
             value = metadata.get(field, getattr(script, field))
             if not isinstance(value, str):
                 raise ValueError(f"Draft {field} must be text.")
             setattr(script, field, value)
+        for field, label in (
+            ("supported_boards", "Supported boards"),
+            ("required_libraries", "Required libraries"),
+        ):
+            value = metadata.get(field)
+            if value is not None:
+                if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+                    raise ValueError(f"Draft {label.lower()} are invalid.")
+                setattr(script, field, _json_text(_validated_string_list(value, label)))
         author = metadata.get("author", script.author)
         if author is not None and not isinstance(author, str):
             raise ValueError("Draft author must be text or null.")
@@ -1130,6 +1375,12 @@ class CatalogService:
         with self._database.session_scope() as session:
             session.add(record)
             session.flush()
+            _create_research_revision(
+                session,
+                record,
+                "Initial research documentation",
+                reason=RevisionReason.INITIAL,
+            )
             self._index_research(session, record)
             self._record_event(session, "research-record-created", record.id)
             session.flush()
@@ -1215,6 +1466,7 @@ class CatalogService:
             record = session.get(ResearchRecord, identifier)
             if record is None:
                 raise RecordNotFoundError(f"Research record {identifier} was not found.")
+            old_metadata = _json_text(_research_metadata(record))
             for key, value in changes.items():
                 if key == "reference_urls":
                     value = _json_text(
@@ -1239,14 +1491,23 @@ class CatalogService:
                     _validate_text_size(value, "Research documentation", MAX_DOCUMENT_BYTES)
                     value = value.strip()
                 setattr(record, key, value)
-            record.modified_at = utc_now()
-            self._index_research(session, record)
-            self._record_event(
-                session,
-                "research-record-modified",
-                identifier,
-                fields=sorted(changes),
-            )
+            new_metadata = _json_text(_research_metadata(record))
+            if old_metadata != new_metadata:
+                record.current_revision += 1
+                record.modified_at = utc_now()
+                _create_research_revision(
+                    session,
+                    record,
+                    "Updated research documentation",
+                    reason=RevisionReason.METADATA_UPDATE,
+                )
+                self._index_research(session, record)
+                self._record_event(
+                    session,
+                    "research-record-modified",
+                    identifier,
+                    fields=sorted(changes),
+                )
             session.flush()
             return record
 
@@ -1261,4 +1522,13 @@ class CatalogService:
                     {"record_id": identifier},
                 )
             self._record_event(session, "research-record-deleted", identifier)
+            # Remove descendants first so SQLite never attempts to null immutable links.
+            revisions = session.scalars(
+                select(ResearchRevisionRecord)
+                .where(ResearchRevisionRecord.research_record_id == identifier)
+                .order_by(ResearchRevisionRecord.revision_number.desc())
+            )
+            for revision in revisions:
+                session.delete(revision)
+                session.flush()
             session.delete(record)

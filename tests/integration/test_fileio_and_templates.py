@@ -87,6 +87,23 @@ def test_curated_templates_preserve_script_and_research_boundaries(database):
     assert "Expected behavior: Prints a status line" in diagnostic.description
     assert "Required libraries: None" in diagnostic.description
     assert "USB serial" in diagnostic.source_text
+    library_template = next(
+        template
+        for template in script_templates()
+        if template.identifier == "usb-serial-diagnostic"
+    )
+    persisted = catalog.get_script(diagnostic.id)
+    assert persisted is not None
+    expected = {
+        "supported_boards": list(library_template.supported_boards),
+        "required_libraries": list(library_template.required_libraries),
+        "expected_behavior": library_template.expected_behavior,
+    }
+    snapshot = json.loads(catalog.list_revisions(diagnostic.id)[0].metadata_snapshot)
+    assert {key: snapshot[key] for key in expected} == expected
+    assert json.loads(persisted.supported_boards) == expected["supported_boards"]
+    assert json.loads(persisted.required_libraries) == expected["required_libraries"]
+    assert persisted.expected_behavior == expected["expected_behavior"]
 
     documentation = create_research_from_template(catalog, "defensive-observation")
     assert documentation.risk_level == int(RiskLevel.PURE_MALICE)

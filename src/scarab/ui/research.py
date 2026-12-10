@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
+    QDialog,
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
@@ -26,6 +28,8 @@ from PySide6.QtWidgets import (
 )
 from sqlalchemy.exc import SQLAlchemyError
 
+from scarab.database.manager import DatabaseManager
+from scarab.database.repositories import SettingsRepository
 from scarab.models.catalog import ReviewStatus
 from scarab.models.classifications import RISK_CLASSIFICATIONS, RiskLevel
 from scarab.models.research import ResearchRecord
@@ -34,6 +38,7 @@ from scarab.services.fileio import ScriptFileService, safe_filename
 from scarab.services.templates import create_research_from_template, research_templates
 from scarab.ui.components import EmptyState, SectionHeading
 from scarab.ui.themes.spacing import spacing
+from scarab.ui.themes.tokens import ThemeName
 
 LOGGER = logging.getLogger(__name__)
 
@@ -234,10 +239,17 @@ class ResearchVaultPage(QWidget):
         catalog: CatalogService,
         file_service: ScriptFileService,
         parent: QWidget | None = None,
+        *,
+        database: DatabaseManager | None = None,
+        settings: SettingsRepository | None = None,
+        theme_provider: Callable[[], ThemeName] | None = None,
     ) -> None:
         super().__init__(parent)
         self.catalog = catalog
         self.file_service = file_service
+        self.database = database
+        self.settings = settings
+        self.theme_provider = theme_provider
         self._records: list[ResearchRecord] = []
         layout = QVBoxLayout(self)
         layout.setContentsMargins(*(spacing("spacing-05") for _ in range(4)))
@@ -257,6 +269,13 @@ class ResearchVaultPage(QWidget):
         create = QPushButton("New documentation record")
         create.clicked.connect(self.new_record)
         controls.addWidget(create)
+        self.chronicle_button = QPushButton("Chronicle history")
+        self.chronicle_button.setAccessibleName("Open selected research documentation history")
+        self.chronicle_button.clicked.connect(self.open_chronicle)
+        self.chronicle_button.setVisible(
+            database is not None and settings is not None and theme_provider is not None
+        )
+        controls.addWidget(self.chronicle_button)
         template = QPushButton("New from template")
         template.clicked.connect(self.new_from_template)
         controls.addWidget(template)
@@ -315,6 +334,7 @@ class ResearchVaultPage(QWidget):
         self.table.setVisible(has_records)
         self.editor.setVisible(has_records)
         self.empty_state.setVisible(not has_records)
+        self.chronicle_button.setEnabled(selected_row is not None)
         if selected_row is not None:
             self.table.selectRow(selected_row)
             self.editor.set_record(self._records[selected_row])
@@ -328,6 +348,34 @@ class ResearchVaultPage(QWidget):
                 self.table.selectRow(row)
                 self.editor.set_record(record)
                 return
+
+    def open_chronicle(self) -> None:
+        record_id = self.editor._record_id
+        if (
+            record_id is None
+            or self.database is None
+            or self.settings is None
+            or self.theme_provider is None
+        ):
+            return
+        from scarab.ui.chronicle import ChronicleDialog
+
+        try:
+            dialog = ChronicleDialog(
+                self.database,
+                self.catalog,
+                "research",
+                record_id,
+                self.settings,
+                self.theme_provider,
+                self,
+            )
+        except (CatalogError, SQLAlchemyError) as error:
+            QMessageBox.warning(self, "Chronicle history unavailable", str(error))
+            return
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.refresh()
+            self.open_record(record_id)
 
     def new_record(self) -> None:
         try:
@@ -373,8 +421,10 @@ class ResearchVaultPage(QWidget):
         row = self.table.currentRow()
         if row < 0 or row >= len(self._records):
             self.editor.clear()
+            self.chronicle_button.setEnabled(False)
             return
         self.editor.set_record(self._records[row])
+        self.chronicle_button.setEnabled(True)
 
     def _saved(self, identifier: str) -> None:
         self.refresh()

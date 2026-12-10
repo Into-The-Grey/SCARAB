@@ -136,6 +136,64 @@
       }
     },
     {
+      "name": "ChronicleDialog",
+      "source": "src/scarab/ui/chronicle.py",
+      "purpose": "Navigate immutable revision history, compare snapshots, manage references, and inspect integrity results.",
+      "props": {
+        "record_type": "script or documentation-only research",
+        "record_id": "Identifier of the selected record",
+        "theme_provider": "Existing Carbon semantic theme provider"
+      },
+      "states": ["no-revisions", "selected-revision", "comparison", "restore-confirmation", "integrity-running", "integrity-results"],
+      "accessibility": {
+        "snapshots": "Read-only named text controls.",
+        "tables": "Accessible names, selectable rows, and keyboard navigation.",
+        "actions": "Named native Qt buttons and confirmation before destructive or restoring actions.",
+        "research": "Research revisions contain documentation metadata only."
+      },
+      "example": {
+        "record_type": "script",
+        "record_id": "local-record-id"
+      }
+    },
+    {
+      "name": "ComparisonPanel",
+      "source": "src/scarab/ui/chronicle.py",
+      "purpose": "Compare two immutable text snapshots with synchronized navigation and character-level change emphasis.",
+      "props": {
+        "settings": "Persisted Chronicle comparison preferences",
+        "theme_provider": "Existing Carbon semantic theme provider"
+      },
+      "states": ["empty", "side-by-side", "inline", "collapsed-context", "no-differences"],
+      "accessibility": {
+        "controls": "Native named layout, search, context, and comparison-option controls.",
+        "navigation": "First, previous, next, and last difference buttons."
+      },
+      "example": {
+        "layout": "side-by-side",
+        "context_lines": 3
+      }
+    },
+    {
+      "name": "AuditExplorer",
+      "source": "src/scarab/ui/views.py",
+      "purpose": "Filter and page through local audit events, inspect an event, and export a sanitized page.",
+      "props": {
+        "database": "Local SQLite DatabaseManager",
+        "page_size": "Bounded event page size"
+      },
+      "states": ["empty", "filtered-results", "pagination", "event-details", "export-confirmation"],
+      "accessibility": {
+        "filters": "Visible or accessible labels on search, date, category, severity, and result controls.",
+        "table": "Accessible name and keyboard row selection.",
+        "export": "Explicitly identifies sanitized JSON and limits export to the current page."
+      },
+      "example": {
+        "page_size": 100,
+        "export": "sanitized-json"
+      }
+    },
+    {
       "name": "ResearchDocumentationEditor",
       "source": "src/scarab/ui/research.py",
       "purpose": "Edit defensive research metadata without an executable source field.",

@@ -4,7 +4,12 @@ from alembic import context
 from sqlalchemy import URL, engine_from_config, pool
 
 from scarab.config import default_database_path
-from scarab.models import entities  # noqa: F401
+from scarab.models import (
+    catalog,  # noqa: F401
+    chronicle,  # noqa: F401
+    entities,  # noqa: F401
+    research,  # noqa: F401
+)
 from scarab.models.base import Base
 
 config = context.config
