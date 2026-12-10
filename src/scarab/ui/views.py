@@ -1,8 +1,7 @@
-"""Milestone 0.1 workspace pages."""
+"""Workspace pages."""
 
 from collections.abc import Callable
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -10,12 +9,9 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
-    QListWidget,
     QPlainTextEdit,
     QPushButton,
     QSpinBox,
-    QSplitter,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -23,15 +19,19 @@ from PySide6.QtWidgets import (
 )
 from sqlalchemy import select
 
+from scarab import __version__
 from scarab.constants import APP_DESCRIPTION
 from scarab.database.manager import DatabaseManager
 from scarab.database.repositories import SettingsRepository
 from scarab.models.classifications import CATEGORIES, RISK_CLASSIFICATIONS
 from scarab.models.entities import AuditEvent, CategoryRecord
 from scarab.ui.components import EmptyState, SectionHeading
+from scarab.ui.library import ScriptLibraryPage
 from scarab.ui.themes.spacing import spacing
 from scarab.ui.themes.tokens import ThemeName
 from scarab.ui.themes.typography import code_font
+
+__all__ = ["ScriptLibraryPage"]
 
 
 class Page(QWidget):
@@ -87,163 +87,6 @@ class OverviewPage(Page):
         return frame
 
 
-class ScriptLibraryPage(QWidget):
-    def __init__(
-        self,
-        settings: SettingsRepository,
-    ) -> None:
-        super().__init__()
-        self._settings = settings
-        self.splitter = QSplitter(Qt.Orientation.Horizontal)
-        self.splitter.setChildrenCollapsible(False)
-        self.splitter.setObjectName("librarySplitter")
-        self._build_filters()
-        self._build_table()
-        self._build_inspector()
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(*(spacing("spacing-05") for _ in range(4)))
-        layout.addWidget(self.splitter)
-        self.splitter.splitterMoved.connect(self._save_splitter)
-        saved = settings.get("library.splitter", [210, 560, 300])
-        if (
-            isinstance(saved, list)
-            and len(saved) == 3
-            and all(isinstance(item, int) for item in saved)
-        ):
-            self.splitter.setSizes(saved)
-
-    def _build_filters(self) -> None:
-        panel = QWidget()
-        panel.setProperty("role", "panel")
-        layout = QVBoxLayout(panel)
-        layout.addWidget(SectionHeading("Filters"))
-        layout.addWidget(QLabel("Categories"))
-        categories = QListWidget()
-        categories.addItems([definition.name for definition in CATEGORIES])
-        categories.setAccessibleName("Category filters")
-        categories.setEnabled(False)
-        categories.setToolTip("Filters activate when script records are added.")
-        layout.addWidget(categories)
-        self.favorite_filter = QCheckBox("Favorites")
-        self.favorite_filter.setEnabled(False)
-        self.favorite_filter.setToolTip(
-            "Favorites become available when script records are introduced."
-        )
-        layout.addWidget(self.favorite_filter)
-        layout.addWidget(QLabel("Risk classification"))
-        risk = QComboBox()
-        risk.addItem("All classifications")
-        risk.addItems([definition.label for definition in RISK_CLASSIFICATIONS])
-        risk.setAccessibleName("Risk classification filter")
-        risk.setEnabled(False)
-        risk.setToolTip("Filters activate when script records are added.")
-        layout.addWidget(risk)
-        layout.addStretch(1)
-        self.splitter.addWidget(panel)
-
-    def _build_table(self) -> None:
-        center = QWidget()
-        layout = QVBoxLayout(center)
-        layout.addWidget(
-            SectionHeading("Script Library", "Catalog records are stored locally on this device.")
-        )
-        toolbar = QHBoxLayout()
-        self.search = QLineEdit()
-        search_label = QLabel("Search")
-        search_label.setBuddy(self.search)
-        toolbar.addWidget(search_label)
-        self.search.setPlaceholderText("Search by name, platform, or category")
-        self.search.setAccessibleName("Search scripts")
-        self.search.textChanged.connect(self._filter_rows)
-        toolbar.addWidget(self.search, 1)
-        self.sort = QComboBox()
-        self.sort.addItems(["Name", "Category", "Platform", "Risk classification", "Last modified"])
-        self.sort.setAccessibleName("Sort scripts")
-        sort_label = QLabel("Sort by")
-        sort_label.setBuddy(self.sort)
-        toolbar.addWidget(sort_label)
-        toolbar.addWidget(self.sort)
-        layout.addLayout(toolbar)
-        self.table = QTableWidget(0, 7)
-        self.table.setHorizontalHeaderLabels(
-            [
-                "Name",
-                "Category",
-                "Platform",
-                "Risk classification",
-                "Version",
-                "Last modified",
-                "Status",
-            ]
-        )
-        self.table.setAlternatingRowColors(True)
-        self.table.setSortingEnabled(True)
-        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.setAccessibleName("Script library records")
-        self.sort.currentIndexChanged.connect(self._sort_by)
-        layout.addWidget(self.table, 1)
-        self.count_label = QLabel("0 records")
-        layout.addWidget(self.count_label)
-        self.empty_state = EmptyState(
-            "No script records",
-            "The catalog is ready. This milestone does not seed demonstration scripts.",
-        )
-        self.clear_search = QPushButton("Clear search")
-        self.clear_search.clicked.connect(self.search.clear)
-        self.clear_search.hide()
-        layout.addWidget(self.empty_state)
-        layout.addWidget(self.clear_search, alignment=Qt.AlignmentFlag.AlignHCenter)
-        self.splitter.addWidget(center)
-
-    def _sort_by(self, column: int) -> None:
-        sort_columns = {0: 0, 1: 1, 2: 2, 3: 3, 4: 5}
-        self.table.sortItems(sort_columns[column], Qt.SortOrder.AscendingOrder)
-
-    def _build_inspector(self) -> None:
-        panel = QWidget()
-        panel.setProperty("role", "panel")
-        layout = QVBoxLayout(panel)
-        layout.addWidget(SectionHeading("Inspector"))
-        layout.addWidget(
-            EmptyState(
-                "No record selected", "Select a library record to inspect its metadata and source."
-            )
-        )
-        self.inspector = panel
-        self.splitter.addWidget(panel)
-
-    def _filter_rows(self, query: str) -> None:
-        query = query.casefold().strip()
-        visible_count = 0
-        for row in range(self.table.rowCount()):
-            match = any(
-                item is not None and query in item.text().casefold()
-                for column in range(self.table.columnCount())
-                if (item := self.table.item(row, column)) is not None
-            )
-            self.table.setRowHidden(row, not match)
-            visible_count += int(match)
-        total_count = self.table.rowCount()
-        self.count_label.setText(f"{visible_count} results" if query else f"{total_count} records")
-        if query and visible_count == 0:
-            self.empty_state.heading.setText("No matching records")
-            self.empty_state.message.setText(
-                f'No script records match "{query}". Clear search or adjust filters.'
-            )
-            self.clear_search.show()
-        else:
-            self.empty_state.heading.setText("No script records")
-            self.empty_state.message.setText(
-                "The catalog is ready. This milestone does not seed demonstration scripts."
-            )
-            self.clear_search.hide()
-        self.empty_state.setVisible(visible_count == 0)
-
-    def _save_splitter(self, *_: object) -> None:
-        self._settings.set("library.splitter", self.splitter.sizes())
-
-
 class CategoriesPage(Page):
     def __init__(self) -> None:
         super().__init__(
@@ -297,6 +140,7 @@ class SettingsPage(Page):
         on_density_change: Callable[[str], None],
         on_sidebar_change: Callable[[bool], None],
         on_inspector_change: Callable[[bool], None],
+        on_editor_settings_change: Callable[[], None],
     ) -> None:
         super().__init__(
             "Settings", "Application preferences are stored in the local SCARAB database."
@@ -367,6 +211,115 @@ class SettingsPage(Page):
         self.layout.addWidget(SectionHeading("Appearance"))
         self.layout.addLayout(form)
         self.layout.addWidget(self.code_preview)
+
+        self.layout.addWidget(SectionHeading("Editor"))
+        editor_form = QFormLayout()
+        self.editor_font_size = QSpinBox()
+        self.editor_font_size.setRange(10, 24)
+        self.editor_font_size.setSuffix(" pt")
+        self.editor_font_size.setValue(int(settings.get("editor.font_size", 14)))
+        self.editor_font_size.setAccessibleName("Editor font size")
+        editor_form.addRow("Font size", self.editor_font_size)
+        self.indentation_width = QSpinBox()
+        self.indentation_width.setRange(1, 8)
+        self.indentation_width.setSuffix(" spaces")
+        self.indentation_width.setValue(int(settings.get("editor.indentation_width", 4)))
+        self.indentation_width.setAccessibleName("Editor indentation width")
+        editor_form.addRow("Indentation width", self.indentation_width)
+        self.use_tabs = QCheckBox("Insert tabs instead of spaces")
+        self.use_tabs.setChecked(bool(settings.get("editor.use_tabs", False)))
+        editor_form.addRow("Indentation", self.use_tabs)
+
+        self.auto_indent = self._editor_checkbox(
+            settings, "editor.auto_indent", True, "Automatic indentation"
+        )
+        editor_form.addRow("New lines", self.auto_indent)
+        self.line_wrapping = self._editor_checkbox(
+            settings, "editor.line_wrapping", False, "Wrap long lines"
+        )
+        editor_form.addRow("Line wrapping", self.line_wrapping)
+        self.line_numbers = self._editor_checkbox(
+            settings, "editor.show_line_numbers", True, "Show line numbers"
+        )
+        editor_form.addRow("Line numbers", self.line_numbers)
+        self.current_line = self._editor_checkbox(
+            settings, "editor.highlight_current_line", True, "Highlight current line"
+        )
+        editor_form.addRow("Current line", self.current_line)
+        self.whitespace = self._editor_checkbox(
+            settings, "editor.show_whitespace", False, "Show tabs and spaces"
+        )
+        editor_form.addRow("Whitespace", self.whitespace)
+        self.autosave_enabled = self._editor_checkbox(
+            settings, "editor.autosave_enabled", True, "Autosave unsaved drafts"
+        )
+        editor_form.addRow("Autosave", self.autosave_enabled)
+        self.autosave_interval = QSpinBox()
+        self.autosave_interval.setRange(5, 3600)
+        self.autosave_interval.setSuffix(" seconds")
+        self.autosave_interval.setValue(int(settings.get("editor.autosave_interval_seconds", 30)))
+        self.autosave_interval.setAccessibleName("Autosave interval")
+        editor_form.addRow("Autosave interval", self.autosave_interval)
+        self.restore_session = self._editor_checkbox(
+            settings, "editor.restore_session", True, "Restore tabs and cursor positions"
+        )
+        editor_form.addRow("Session restoration", self.restore_session)
+        self.library_sort = QComboBox()
+        for label, value in (
+            ("Last modified", "modified_desc"),
+            ("Name, A to Z", "name_asc"),
+            ("Classification", "classification_asc"),
+        ):
+            self.library_sort.addItem(label, value)
+        self.library_sort.setCurrentIndex(
+            max(
+                0, self.library_sort.findData(settings.get("library.default_sort", "modified_desc"))
+            )
+        )
+        self.library_sort.currentIndexChanged.connect(
+            lambda index: settings.set("library.default_sort", self.library_sort.itemData(index))
+        )
+        editor_form.addRow("Default library sorting", self.library_sort)
+        self.layout.addLayout(editor_form)
+
+        for key, widget in (
+            ("editor.font_size", self.editor_font_size),
+            ("editor.indentation_width", self.indentation_width),
+            ("editor.autosave_interval_seconds", self.autosave_interval),
+        ):
+            widget.valueChanged.connect(
+                lambda value, setting=key: self._save_editor_setting(
+                    setting, value, on_editor_settings_change
+                )
+            )
+        for key, widget in (
+            ("editor.use_tabs", self.use_tabs),
+            ("editor.auto_indent", self.auto_indent),
+            ("editor.line_wrapping", self.line_wrapping),
+            ("editor.show_line_numbers", self.line_numbers),
+            ("editor.highlight_current_line", self.current_line),
+            ("editor.show_whitespace", self.whitespace),
+            ("editor.autosave_enabled", self.autosave_enabled),
+            ("editor.restore_session", self.restore_session),
+        ):
+            widget.toggled.connect(
+                lambda value, setting=key: self._save_editor_setting(
+                    setting, value, on_editor_settings_change
+                )
+            )
+        self.library_sort.currentIndexChanged.connect(lambda _index: on_editor_settings_change())
+        reset_button = QPushButton("Reset preferences to defaults")
+        reset_button.clicked.connect(
+            lambda: self._reset_preferences(
+                on_theme_change,
+                on_scale_change,
+                on_density_change,
+                on_sidebar_change,
+                on_inspector_change,
+                on_editor_settings_change,
+            )
+        )
+        self.layout.addWidget(reset_button)
         self.layout.addWidget(SectionHeading("Storage"))
         storage = QLabel(
             f"Database: {database.path}\n"
@@ -377,7 +330,7 @@ class SettingsPage(Page):
         self.layout.addWidget(storage)
         self.layout.addWidget(SectionHeading("About"))
         about = QPlainTextEdit(
-            "SCARAB 0.1.0\n"
+            f"SCARAB {__version__}\n"
             "Python 3.12+ · PySide6 · Qt 6 · SQLite · SQLAlchemy 2 · Alembic\n"
             "Carbon Design System adaptation; not an IBM product or affiliation.\n"
             "Carbon icons and IBM Plex licensing details are in THIRD_PARTY_NOTICES.md."
@@ -386,6 +339,89 @@ class SettingsPage(Page):
         about.setMaximumHeight(120)
         self.layout.addWidget(about)
         self.layout.addStretch(1)
+
+    @staticmethod
+    def _editor_checkbox(
+        settings: SettingsRepository, key: str, default: bool, label: str
+    ) -> QCheckBox:
+        checkbox = QCheckBox(label)
+        checkbox.setChecked(bool(settings.get(key, default)))
+        checkbox.setAccessibleName(label)
+        return checkbox
+
+    def _save_editor_setting(
+        self, key: str, value: object, on_editor_settings_change: Callable[[], None]
+    ) -> None:
+        self._settings.set(key, value)
+        on_editor_settings_change()
+
+    def _reset_preferences(
+        self,
+        on_theme_change: Callable[[ThemeName], None],
+        on_scale_change: Callable[[int], None],
+        on_density_change: Callable[[str], None],
+        on_sidebar_change: Callable[[bool], None],
+        on_inspector_change: Callable[[bool], None],
+        on_editor_settings_change: Callable[[], None],
+    ) -> None:
+        from PySide6.QtWidgets import QMessageBox
+
+        if (
+            QMessageBox.question(
+                self,
+                "Reset preferences",
+                "Reset appearance, editor, and library preferences to their defaults?",
+            )
+            != QMessageBox.StandardButton.Yes
+        ):
+            return
+        defaults: dict[str, object] = {
+            "appearance.theme": ThemeName.GRAY100.value,
+            "appearance.scale": 100,
+            "appearance.code_font_size": 14,
+            "appearance.table_density": "comfortable",
+            "appearance.sidebar_visible": True,
+            "appearance.inspector_visible": True,
+            "library.default_sort": "modified_desc",
+            "library.navigator_visible": True,
+            "editor.font_size": 14,
+            "editor.indentation_width": 4,
+            "editor.use_tabs": False,
+            "editor.auto_indent": True,
+            "editor.line_wrapping": False,
+            "editor.show_line_numbers": True,
+            "editor.highlight_current_line": True,
+            "editor.show_whitespace": False,
+            "editor.autosave_enabled": True,
+            "editor.autosave_interval_seconds": 30,
+            "editor.restore_session": True,
+        }
+        for key, value in defaults.items():
+            self._settings.set(key, value)
+        self.theme.setCurrentIndex(self.theme.findData(ThemeName.GRAY100.value))
+        self.scale.setCurrentIndex(self.scale.findData(100))
+        self.code_size.setValue(14)
+        self.density.setCurrentIndex(self.density.findData("comfortable"))
+        self.sidebar.setChecked(True)
+        self.inspector_visible.setChecked(True)
+        self.editor_font_size.setValue(14)
+        self.indentation_width.setValue(4)
+        self.use_tabs.setChecked(False)
+        self.auto_indent.setChecked(True)
+        self.line_wrapping.setChecked(False)
+        self.line_numbers.setChecked(True)
+        self.current_line.setChecked(True)
+        self.whitespace.setChecked(False)
+        self.autosave_enabled.setChecked(True)
+        self.autosave_interval.setValue(30)
+        self.restore_session.setChecked(True)
+        self.library_sort.setCurrentIndex(self.library_sort.findData("modified_desc"))
+        on_theme_change(ThemeName.GRAY100)
+        on_scale_change(100)
+        on_density_change("comfortable")
+        on_sidebar_change(True)
+        on_inspector_change(True)
+        on_editor_settings_change()
 
     def _update_code_preview(self, value: int) -> None:
         self._settings.set("appearance.code_font_size", value)
@@ -396,5 +432,5 @@ class SettingsPage(Page):
 class PlaceholderPage(Page):
     def __init__(self, title: str, status: str, icon: str = "document") -> None:
         super().__init__(title, status)
-        self.layout.addWidget(EmptyState("Not available in 0.1.0", status, icon))
+        self.layout.addWidget(EmptyState(f"Not available in {__version__}", status, icon))
         self.layout.addStretch(1)

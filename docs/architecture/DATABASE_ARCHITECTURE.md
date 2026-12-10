@@ -1,10 +1,10 @@
 # Database architecture
 
-SCARAB 0.1.0 uses a per-user SQLite database managed by SQLAlchemy 2.x and Alembic.
+SCARAB uses a per-user SQLite database managed by SQLAlchemy 2.x and Alembic.
 `DatabaseManager` owns engine creation, SQLite foreign-key enforcement, migration execution,
 transaction-scoped sessions, seeding, health checks, and disposal.
 
-## Initial schema
+## Schema
 
 - `categories`: stable category identifier, display name, description, and restricted flag.
 - `risk_classifications`: stable numeric level and identifier, review requirements, and
@@ -12,8 +12,22 @@ transaction-scoped sessions, seeding, health checks, and disposal.
 - `app_settings`: JSON-encoded preference values keyed by setting name.
 - `audit_events`: local event type, details, and timestamp.
 - `alembic_version`: Alembic schema version.
+- `scripts`, `tags`, and `script_tags`: ordinary local Arduino development records and labels.
+- `script_revisions`: immutable source and metadata snapshots with sequential numbering and
+  SHA-256 checksums.
+- `script_drafts`: separately persisted autosave and recovery data; draft saves do not create
+  committed revisions.
+- `research_records`: documentation-only observations, references, and defensive notes. This
+  table has no executable source column and has separate metadata search.
+- `script_search` and `research_search`: independent FTS5 indexes where SQLite supports FTS5.
 
-`migrations/versions/0001_foundation.py` defines the initial schema. Application startup
-upgrades to `head`, then uses primary-key-based `merge` operations to seed catalog metadata
-without duplicating entries. Tests use disposable file-backed databases. No script-record
-schema is included in this milestone.
+`migrations/versions/0001_foundation.py` defines the existing foundation and
+`migrations/versions/0002_repository.py` adds the repository schema and restrictions.
+Application startup upgrades to `head`, then uses primary-key-based `merge` operations to
+seed catalog metadata without duplicating entries. Multi-step operations run inside
+transaction-scoped sessions. SQLite foreign keys and database triggers reinforce the
+application-service rules that prevent restricted research from becoming a script.
+
+Tests use disposable file-backed databases and verify migration from the v0.1 schema,
+parameterized operations, index fallback, and source/research separation. See
+[repository architecture](REPOSITORY_ARCHITECTURE.md) for search, revision, and policy flows.

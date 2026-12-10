@@ -11,6 +11,8 @@ do not add per-view color, spacing, typography, or component styles.
 - Application-wide Qt styling and focus states: `src/scarab/ui/themes/theme_manager.py`
 - Reusable widgets and documented component contracts: `src/scarab/ui/components.py` and
   `docs/design/component-manifest.json`
+- Editor and repository behavior: `docs/architecture/EDITOR_ARCHITECTURE.md` and
+  `docs/architecture/REPOSITORY_ARCHITECTURE.md`
 
 Use semantic color roles and `spacing()` values instead of raw colors or spacing literals.
 Use `TYPE_SIZES` or the font helpers instead of adding local type scales. Themes must map
@@ -34,9 +36,13 @@ The script-library search has a visible label, a result count, a no-results mess
 clear-search action. The no-results message is plain text so search terms are not interpreted
 as rich text.
 
+The source editor uses IBM Plex Mono, semantic syntax tokens, and the same four theme
+palettes. Revision previews are read-only; research documentation uses a separate editor
+without an executable-source field.
+
 ## Platform and verification
 
 Qt native widgets provide the platform accessibility bridge and keyboard behavior. Verify
 the app with a screen reader and keyboard on each supported operating system before release.
-The 0.1.0 desktop window has a 1000-by-650 logical-pixel minimum size; web-only viewport and
+The desktop window has a 1000-by-650 logical-pixel minimum size; web-only viewport and
 browser automation checks do not represent its responsive behavior.

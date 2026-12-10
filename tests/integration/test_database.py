@@ -7,7 +7,7 @@ from scarab.models.entities import AppSetting, CategoryRecord, RiskRecord
 
 def test_migrations_seed_and_restart_idempotently(database):
     assert database.health_check()
-    assert database.schema_version() == "0001_foundation"
+    assert database.schema_version() == "0002_repository"
 
     database.initialize()
     with database.session_scope() as session:

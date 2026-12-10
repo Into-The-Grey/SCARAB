@@ -23,7 +23,10 @@ from scarab import __version__
 from scarab.constants import APP_DISPLAY_NAME, NAVIGATION_PAGES
 from scarab.database.manager import DatabaseManager
 from scarab.database.repositories import SettingsRepository
+from scarab.services.catalog import CatalogService
+from scarab.services.fileio import ScriptFileService
 from scarab.ui.components import EmptyState, SectionHeading
+from scarab.ui.research import ResearchVaultPage
 from scarab.ui.themes.icon_manager import IconManager
 from scarab.ui.themes.spacing import spacing
 from scarab.ui.themes.theme_manager import ThemeManager
@@ -67,7 +70,7 @@ class MainWindow(QMainWindow):
         self._build_shell()
         self._build_menu()
         self._set_density(str(settings.get("appearance.table_density", "comfortable")))
-        self.theme_manager.theme_changed.connect(self._update_icon_colors)
+        self.theme_manager.theme_changed.connect(self._on_theme_changed)
         self._update_icon_colors(self.theme_manager.selected_theme.value)
         self._restore_geometry()
         saved_page = str(settings.get("navigation.current_page", "overview"))
@@ -159,9 +162,17 @@ class MainWindow(QMainWindow):
         if identifier == "overview":
             return OverviewPage(self.database)
         if identifier == "script-library":
-            page = ScriptLibraryPage(self.settings)
-            page.inspector.setVisible(bool(self.settings.get("appearance.inspector_visible", True)))
+            page = ScriptLibraryPage(
+                self.settings,
+                CatalogService(self.database),
+                self.database,
+                lambda: self.theme_manager.resolve(self.theme_manager.selected_theme),
+            )
+            page.research_record_created.connect(self._open_research_record)
             return page
+        if identifier == "research-vault":
+            catalog = CatalogService(self.database)
+            return ResearchVaultPage(catalog, ScriptFileService(catalog, self.database))
         if identifier == "categories":
             return CategoriesPage()
         if identifier == "audit-logs":
@@ -175,6 +186,7 @@ class MainWindow(QMainWindow):
                 self._set_density,
                 self._set_sidebar_visible,
                 self._set_inspector_visible,
+                self._apply_editor_preferences,
             )
         descriptions = {
             "favorites": "Favorites are available when catalog records are introduced.",
@@ -187,8 +199,7 @@ class MainWindow(QMainWindow):
             ),
             "research-vault": (
                 "Restricted research is limited to non-executable metadata and "
-                "defensive documentation. "
-                "No payload storage, execution, or deployment is implemented."
+                "defensive documentation."
             ),
         }
         icons = {"research-vault": "locked", "hardware": "data", "favorites": "favorite"}
@@ -200,16 +211,195 @@ class MainWindow(QMainWindow):
 
     def _build_menu(self) -> None:
         file_menu = self.menuBar().addMenu("&File")
+        for title, shortcut, callback in (
+            ("New sketch", QKeySequence.StandardKey.New, self._new_sketch),
+            ("Open record", QKeySequence.StandardKey.Open, self._open_record),
+            ("Save", QKeySequence.StandardKey.Save, self._save_current),
+            ("Save all", QKeySequence("Ctrl+Shift+S"), self._save_all),
+            ("Close tab", QKeySequence.StandardKey.Close, self._close_current_tab),
+        ):
+            action = QAction(title, self)
+            if title == "Save all":
+                action.setShortcuts([shortcut, QKeySequence("Meta+Shift+S")])
+            else:
+                action.setShortcut(shortcut)
+            action.triggered.connect(callback)
+            file_menu.addAction(action)
+        file_menu.addSeparator()
+        template_action = QAction("New from template", self)
+        template_action.triggered.connect(self._new_from_template)
+        file_menu.addAction(template_action)
+        file_menu.addSeparator()
+        close_all_action = QAction("Close all tabs", self)
+        close_all_action.triggered.connect(self._close_all_tabs)
+        file_menu.addAction(close_all_action)
+        close_others_action = QAction("Close other tabs", self)
+        close_others_action.triggered.connect(self._close_other_tabs)
+        file_menu.addAction(close_others_action)
+        file_menu.addSeparator()
         quit_action = QAction("Quit", self)
         quit_action.setShortcut(QKeySequence.StandardKey.Quit)
         quit_action.triggered.connect(self.close)
         file_menu.addAction(quit_action)
+
+        edit_menu = self.menuBar().addMenu("&Edit")
+        for title, shortcut, callback in (
+            ("Undo", QKeySequence.StandardKey.Undo, self._editor_command("undo")),
+            ("Redo", QKeySequence.StandardKey.Redo, self._editor_command("redo")),
+            ("Cut", QKeySequence.StandardKey.Cut, self._editor_command("cut")),
+            ("Copy", QKeySequence.StandardKey.Copy, self._editor_command("copy")),
+            ("Paste", QKeySequence.StandardKey.Paste, self._editor_command("paste")),
+            ("Select all", QKeySequence.StandardKey.SelectAll, self._editor_command("selectAll")),
+        ):
+            action = QAction(title, self)
+            action.setShortcut(shortcut)
+            action.triggered.connect(callback)
+            edit_menu.addAction(action)
+        edit_menu.addSeparator()
+        for title, shortcut, callback in (
+            ("Find", QKeySequence.StandardKey.Find, self._find_text),
+            ("Replace", QKeySequence("Ctrl+H"), self._replace_text),
+            ("Go to line", QKeySequence("Ctrl+G"), self._go_to_line),
+        ):
+            action = QAction(title, self)
+            if title in {"Replace", "Go to line"}:
+                action.setShortcuts(
+                    [
+                        shortcut,
+                        QKeySequence("Meta+H" if title == "Replace" else "Meta+G"),
+                    ]
+                )
+            else:
+                action.setShortcut(shortcut)
+            action.triggered.connect(callback)
+            edit_menu.addAction(action)
+
         view_menu = self.menuBar().addMenu("&View")
         for index, (identifier, title, _icon) in enumerate(NAVIGATION_PAGES, start=1):
             action = QAction(title, self)
             action.setShortcut(QKeySequence(f"Alt+{index}"))
             action.triggered.connect(lambda _checked=False, key=identifier: self.navigate(key))
             view_menu.addAction(action)
+        search_action = QAction("Focus library search", self)
+        search_action.setShortcuts([QKeySequence("Ctrl+Shift+F"), QKeySequence("Meta+Shift+F")])
+        search_action.triggered.connect(self._focus_library_search)
+        view_menu.addSeparator()
+        view_menu.addAction(search_action)
+
+    def _library_page(self) -> ScriptLibraryPage | None:
+        page = self._pages.get("script-library")
+        return page if isinstance(page, ScriptLibraryPage) else None
+
+    def _new_sketch(self) -> None:
+        page = self._library_page()
+        if page is not None:
+            self.navigate("script-library")
+            page.new_record()
+
+    def _new_from_template(self) -> None:
+        page = self._library_page()
+        if page is not None:
+            self.navigate("script-library")
+            page.new_from_template()
+
+    def _open_record(self) -> None:
+        page = self._library_page()
+        if page is not None:
+            self.navigate("script-library")
+            page.open_selected()
+
+    def _save_current(self) -> None:
+        page = self._library_page()
+        if page is not None:
+            page.editor_workspace.save_current()
+
+    def _save_all(self) -> None:
+        page = self._library_page()
+        if page is not None:
+            page.editor_workspace.save_all()
+
+    def _close_current_tab(self) -> None:
+        page = self._library_page()
+        if page is not None:
+            page.editor_workspace.close_current_tab()
+
+    def _close_all_tabs(self) -> None:
+        page = self._library_page()
+        if page is not None:
+            page.editor_workspace.close_all_tabs()
+
+    def _close_other_tabs(self) -> None:
+        page = self._library_page()
+        if page is not None:
+            page.editor_workspace.close_other_tabs()
+
+    def _editor_command(self, command: str) -> Callable[[], None]:
+        def run() -> None:
+            page = self._library_page()
+            editor = page.editor_workspace.current_editor if page is not None else None
+            if editor is not None:
+                getattr(editor, command)()
+
+        return run
+
+    def _find_text(self) -> None:
+        from PySide6.QtWidgets import QInputDialog, QMessageBox
+
+        search, accepted = QInputDialog.getText(self, "Find", "Find text:")
+        if not accepted or not search:
+            return
+        page = self._library_page()
+        if page is not None and not page.editor_workspace.find_next(search):
+            QMessageBox.information(self, "Find", "No matching text was found.")
+
+    def _replace_text(self) -> None:
+        from PySide6.QtWidgets import QInputDialog, QMessageBox
+
+        search, accepted = QInputDialog.getText(self, "Replace", "Find text:")
+        if not accepted or not search:
+            return
+        replacement, accepted = QInputDialog.getText(self, "Replace", "Replace with:")
+        if not accepted:
+            return
+        page = self._library_page()
+        if page is None:
+            return
+        count = page.editor_workspace.replace_all(search, replacement)
+        if count == 0:
+            QMessageBox.information(self, "Replace", "No matching text was found.")
+
+    def _go_to_line(self) -> None:
+        from PySide6.QtWidgets import QInputDialog, QMessageBox
+
+        line, accepted = QInputDialog.getInt(self, "Go to line", "Line number:", 1, 1)
+        if not accepted:
+            return
+        page = self._library_page()
+        if page is not None and not page.editor_workspace.go_to_line(line):
+            QMessageBox.information(self, "Go to line", "That line does not exist.")
+
+    def _focus_library_search(self) -> None:
+        page = self._library_page()
+        if page is not None:
+            self.navigate("script-library")
+            page.search.setFocus()
+
+    def _open_research_record(self, identifier: str) -> None:
+        self.navigate("research-vault")
+        page = self._pages["research-vault"]
+        if isinstance(page, ResearchVaultPage):
+            page.open_record(identifier)
+
+    def _apply_editor_preferences(self) -> None:
+        page = self._library_page()
+        if page is not None:
+            page.apply_editor_preferences()
+
+    def _on_theme_changed(self, theme_name: str) -> None:
+        self._update_icon_colors(theme_name)
+        page = self._library_page()
+        if page is not None:
+            page.apply_theme(self.theme_manager.resolve(ThemeName(theme_name)))
 
     def _build_status_bar(self) -> QStatusBar:
         status = QStatusBar()
@@ -293,6 +483,10 @@ class MainWindow(QMainWindow):
             self.restoreState(state)
 
     def closeEvent(self, event: QCloseEvent) -> None:
+        page = self._library_page()
+        if page is not None and not page.prepare_close():
+            event.ignore()
+            return
         self._window_settings.setValue("geometry", self.saveGeometry())
         self._window_settings.setValue("windowState", self.saveState())
         self._window_settings.sync()

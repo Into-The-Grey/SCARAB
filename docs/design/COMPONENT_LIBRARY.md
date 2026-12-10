@@ -8,6 +8,8 @@ Reusable native widgets in `src/scarab/ui/components.py` currently include:
 - Section heading and inline status presentation.
 
 The application shell and script library use native Qt navigation buttons, line edits, combo
-boxes, checkboxes, tables, splitters, and menus. The library remains deliberately incremental;
-modal, toast, pagination, content-switcher, and editing controls are not exposed as unused
-components in this foundation milestone.
+boxes, checkboxes, tables, splitters, and menus. The ordinary source editor is a
+`QPlainTextEdit`-based component with line-number gutter and semantic syntax highlighting;
+revision history is read-only except for an explicit restore action. Research documentation
+uses a separate editor without an executable-source field. See the [component manifest](component-manifest.json)
+and [editor design](EDITOR_DESIGN.md) for contracts and boundaries.

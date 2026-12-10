@@ -12,7 +12,15 @@ Carbon principles to native Qt widgets.
 - [Typography](docs/design/TYPOGRAPHY.md)
 - [Component contracts](docs/design/component-manifest.json)
 - [Application architecture](docs/architecture/APPLICATION_ARCHITECTURE.md)
+- [Database architecture](docs/architecture/DATABASE_ARCHITECTURE.md)
+- [Repository architecture](docs/architecture/REPOSITORY_ARCHITECTURE.md)
+- [Editor architecture](docs/architecture/EDITOR_ARCHITECTURE.md)
+- [Editor design](docs/design/EDITOR_DESIGN.md)
+- [Syntax highlighting](docs/design/SYNTAX_HIGHLIGHTING.md)
+- [Research record boundaries](docs/security/RESEARCH_RECORD_BOUNDARIES.md)
+- [0.2.0 implementation report](docs/development/MILESTONE_0.2_IMPLEMENTATION_REPORT.md)
 - [Decision register](docs/decisions/DECISION_REGISTER.md)
 
 Use existing token sources and components. Preserve local-first behavior and the documented
-non-executable, non-deployable boundary for restricted research.
+non-executable, non-deployable boundary for restricted research. Imported source is untrusted
+and inert; do not introduce execution, compilation, device control, or network deployment.

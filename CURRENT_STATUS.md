@@ -2,33 +2,34 @@
 
 ## Milestone
 
-**SCARAB 0.1.0 foundation** — implementation and local automated checks are complete.
+**SCARAB 0.2.0 repository** — local implementation and automated verification are complete.
 Cross-platform, visual, and assistive-technology verification remain open; see
-[`ROADMAP.md`](ROADMAP.md) and the [implementation report](docs/development/MILESTONE_0.1_IMPLEMENTATION_REPORT.md).
+[`ROADMAP.md`](ROADMAP.md) and the [implementation report](docs/development/MILESTONE_0.2_IMPLEMENTATION_REPORT.md).
 
 ## Delivered
 
 - Local-first PySide6 desktop shell with nine navigable workspaces and persistent preferences.
-- SQLite persistence, SQLAlchemy models, Alembic migration, seeded categories and risk metadata.
-- Four Carbon-inspired themes, semantic color tokens, spacing/type scales, bundled fonts/icons,
-  and reusable Qt components.
-- Visible search labels, searchable result/no-results states, and a clear-search action.
-- Explicit local-only and non-executable/non-deployable boundaries for restricted research.
-- Automated tests, cross-platform CI configuration, developer/security/design documentation.
+- SQLite persistence and migration for script records, tags, revisions, drafts, and isolated
+  documentation-only research records.
+- Model/view library with combined search and filters, favorites, bulk category/tag assignment,
+  archive/Trash/restore, and confirmed permanent deletion.
+- Native QPlainTextEdit/C++ syntax highlighter, multi-document tabs, persistent editor settings,
+  drafts/recovery, and revision history with restore-as-new-revision.
+- Benign built-in Arduino templates, documentation templates, and local UTF-8 `.ino` import/export.
+- Four Carbon-inspired themes, semantic tokens, bundled IBM Plex fonts/icons, and accessible names.
+- Focused persistence, UI, safety-boundary, import/export, and template tests.
 
-## Verification on this macOS host
+## Verification
 
-- `./scripts/check.sh`: Ruff lint/format checks passed; 21 tests passed.
-- `uv build`: source archive and wheel built successfully.
-- Packaged wheel contains 17 resource files; design component manifest parses as valid JSON.
-- Offscreen application startup/migration smoke test returned exit status 0 using an isolated
-  temporary home directory and a patched Qt event-loop exit.
-- Contrast tests exercise critical text and non-text pairs across all four themes; see the
-  implementation report for measured ratios.
+- See the 0.2.0 [implementation report](docs/development/MILESTONE_0.2_IMPLEMENTATION_REPORT.md)
+  for the executed quality gate, package build, startup/migration smoke test, and measured
+  performance at 100, 1,000, and 10,000 records.
+- These are local macOS results only. Windows and Linux CI have not been run as part of this
+  local verification.
 
-Windows/Linux CI has not been run locally. A sustained interactive session, manual visual
-review across themes/display scales, screen-reader output, and assistive-technology user
-testing have not been verified. Do not treat this status as a WCAG conformance claim.
+Manual visual review across themes/display scales, native screen-reader output, and
+assistive-technology user testing remain outstanding. Do not treat this status as a WCAG
+conformance claim.
 
 ## Launch
 

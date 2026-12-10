@@ -30,6 +30,10 @@ Library search has a result count and an explicit, clearable no-results state. T
 component contracts are listed in [component-manifest.json](component-manifest.json); agent
 guidance is available in the repository [DESIGN.md](../../DESIGN.md).
 
+The script editor uses IBM Plex Mono, the shared spacing scale, and semantic syntax colors in
+all four themes. It is built from Qt-native text controls; research documentation is edited
+in a separate, source-free workspace.
+
 Python mappings remain the source of truth for tokens because the product is native Qt and has
 no web, iOS, Android, or generated-token consumer. Adding another platform should introduce
 generated outputs rather than a second manually maintained token set.
