@@ -33,6 +33,7 @@ from scarab.models.classifications import CATEGORIES, RISK_CLASSIFICATIONS
 from scarab.models.entities import AuditEvent, CategoryRecord
 from scarab.services.audit import AuditFilters, AuditService
 from scarab.ui.components import EmptyState, SectionHeading
+from scarab.ui.hardware_workspace import HardwareSettings
 from scarab.ui.library import ScriptLibraryPage
 from scarab.ui.themes.spacing import spacing
 from scarab.ui.themes.tokens import ThemeName
@@ -144,6 +145,7 @@ class AuditPage(Page):
             "Annotation",
             "Documentation",
             "Integrity",
+            "Hardware",
             "Legacy",
         ):
             self.category.addItem(value, value)
@@ -334,6 +336,7 @@ class SettingsPage(Page):
         on_sidebar_change: Callable[[bool], None],
         on_inspector_change: Callable[[bool], None],
         on_editor_settings_change: Callable[[], None],
+        on_hardware_settings_change: Callable[[], None],
     ) -> None:
         super().__init__(
             "Settings", "Application preferences are stored in the local SCARAB database."
@@ -404,6 +407,12 @@ class SettingsPage(Page):
         self.layout.addWidget(SectionHeading("Appearance"))
         self.layout.addLayout(form)
         self.layout.addWidget(self.code_preview)
+        self.hardware_settings = HardwareSettings(
+            settings,
+            on_hardware_settings_change,
+            parent=self,
+        )
+        self.layout.addWidget(self.hardware_settings.widget)
 
         self.layout.addWidget(SectionHeading("Editor"))
         editor_form = QFormLayout()

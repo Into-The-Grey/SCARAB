@@ -4,7 +4,13 @@ from PySide6.QtWidgets import QApplication
 
 from scarab.ui.themes.spacing import SPACING
 from scarab.ui.themes.theme_manager import ThemeManager
-from scarab.ui.themes.tokens import REQUIRED_TOKENS, ThemeName, theme_tokens, validate_theme_tokens
+from scarab.ui.themes.tokens import (
+    HARDWARE_STATUS_TOKENS,
+    REQUIRED_TOKENS,
+    ThemeName,
+    theme_tokens,
+    validate_theme_tokens,
+)
 from scarab.ui.themes.typography import register_fonts
 
 
@@ -80,6 +86,10 @@ def test_accessibility_critical_token_pairs_meet_wcag_minimum(theme, qapp):
             foreground,
             background,
         )
+
+    for state, role in HARDWARE_STATUS_TOKENS.items():
+        assert _contrast_ratio(tokens["text-primary"], tokens[role]) >= 4.5, (theme, state)
+        assert f'QLabel[hardwareStatus="{state}"]' in ThemeManager.stylesheet(tokens)
 
     ui_pairs = (
         ("border-strong", "layer-01"),

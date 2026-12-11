@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — INTERFACE
+
+- Added passive local hardware inventory, board profiles, opt-in monitoring, and saved-metadata
+  diagnostics without linking devices to the source catalog or Research Vault.
+- Added paginated inventory and connection history with stable sorting and selection, preserving
+  unsaved inspector edits across pages.
+- Isolated simulated observations from physical inventory writes, stopped copying port names and
+  locations into new history events, and hardened the explicit receive-only viewer's port checks.
+- Added Carbon hardware status colors with text labels and opt-in, rate-limited notifications.
+  Published synthetic measurements and the pending native and physical acceptance checklist in
+  the [INTERFACE report](docs/development/MILESTONE_0.4_IMPLEMENTATION_REPORT.md).
+
 ## 0.3.0
 
 - Added immutable revision provenance, checksums, predecessor links, and separate research-document revisions.

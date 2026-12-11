@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from pathlib import Path
+from time import monotonic
 
 from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QAction, QCloseEvent, QIcon, QKeySequence
@@ -11,10 +12,12 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMessageBox,
     QPushButton,
     QSplitter,
     QStackedWidget,
     QStatusBar,
+    QSystemTrayIcon,
     QVBoxLayout,
     QWidget,
 )
@@ -23,9 +26,12 @@ from scarab import __version__
 from scarab.constants import APP_DISPLAY_NAME, NAVIGATION_PAGES
 from scarab.database.manager import DatabaseManager
 from scarab.database.repositories import SettingsRepository
+from scarab.hardware.platforms import default_discovery_service
 from scarab.services.catalog import CatalogService
 from scarab.services.fileio import ScriptFileService
 from scarab.ui.components import EmptyState, SectionHeading
+from scarab.ui.hardware_runtime import HardwareMonitor, HardwareScanResult
+from scarab.ui.hardware_workspace import HardwarePage
 from scarab.ui.research import ResearchVaultPage
 from scarab.ui.themes.icon_manager import IconManager
 from scarab.ui.themes.spacing import spacing
@@ -59,6 +65,14 @@ class MainWindow(QMainWindow):
         self._window_settings = window_settings or QSettings("SCARAB", "SCARAB")
         self._nav_buttons: dict[str, QPushButton] = {}
         self._pages: dict[str, QWidget] = {}
+        self.hardware_monitor = HardwareMonitor(
+            database,
+            default_discovery_service(),
+            persist_connection_history=settings.get("hardware.persist_connection_history", True)
+            is True,
+        )
+        self._tray_icon: QSystemTrayIcon | None = None
+        self._last_hardware_notification = float("-inf")
         self.setWindowTitle(f"{APP_DISPLAY_NAME} — Script Catalog and Arduino Repository")
         app_icon = (
             Path(__file__).resolve().parents[1] / "resources" / "icons" / "scarab" / "scarab.svg"
@@ -69,12 +83,21 @@ class MainWindow(QMainWindow):
         self.setAccessibleName(APP_DISPLAY_NAME)
         self._build_shell()
         self._build_menu()
+        self.hardware_monitor.scan_completed.connect(self._hardware_scan_completed)
+        self.hardware_monitor.scan_failed.connect(
+            lambda message: self.statusBar().showMessage(f"Hardware discovery failed: {message}")
+        )
+        self.hardware_monitor.scan_cancelled.connect(
+            lambda: self.statusBar().showMessage("Hardware discovery cancelled.")
+        )
         self._set_density(str(settings.get("appearance.table_density", "comfortable")))
         self.theme_manager.theme_changed.connect(self._on_theme_changed)
         self._update_icon_colors(self.theme_manager.selected_theme.value)
+        self._apply_hardware_theme(self.theme_manager.selected_theme)
         self._restore_geometry()
         saved_page = str(settings.get("navigation.current_page", "overview"))
         self.navigate(saved_page if saved_page in self._pages else "overview")
+        self._configure_hardware_monitor(initial=True)
 
     def _build_shell(self) -> None:
         container = QWidget()
@@ -185,6 +208,8 @@ class MainWindow(QMainWindow):
             return CategoriesPage()
         if identifier == "audit-logs":
             return AuditPage(self.database)
+        if identifier == "hardware":
+            return HardwarePage(self.database, self.hardware_monitor)
         if identifier == "settings":
             return SettingsPage(
                 self.settings,
@@ -195,13 +220,10 @@ class MainWindow(QMainWindow):
                 self._set_sidebar_visible,
                 self._set_inspector_visible,
                 self._apply_editor_preferences,
+                self._configure_hardware_monitor,
             )
         descriptions = {
             "favorites": "Favorites are available when catalog records are introduced.",
-            "hardware": (
-                "Device discovery is not implemented. SCARAB does not claim that "
-                "hardware is connected."
-            ),
             "engagements": (
                 "Authorized engagement documentation will be introduced in a later milestone."
             ),
@@ -416,11 +438,73 @@ class MainWindow(QMainWindow):
         if page is not None:
             page.apply_editor_preferences()
 
+    def _configure_hardware_monitor(self, *, initial: bool = False) -> None:
+        try:
+            self._configure_hardware_notifications(
+                self.settings.get("hardware.desktop_notifications") is True
+            )
+            self.hardware_monitor.set_persist_connection_history(
+                self.settings.get("hardware.persist_connection_history", True) is True
+            )
+            interval = int(self.settings.get("hardware.discovery_interval_seconds", 30))
+            self.hardware_monitor.start(
+                automatic=self.settings.get("hardware.automatic_discovery") is True,
+                interval_seconds=interval,
+                discover_on_startup=initial
+                and self.settings.get("hardware.discover_on_startup") is True,
+            )
+        except (TypeError, ValueError) as error:
+            self.statusBar().showMessage(f"Hardware discovery settings are invalid: {error}")
+
+    def _configure_hardware_notifications(self, enabled: bool) -> None:
+        if not enabled:
+            if self._tray_icon is not None:
+                self._tray_icon.hide()
+                self._tray_icon.deleteLater()
+                self._tray_icon = None
+            return
+        if not QSystemTrayIcon.isSystemTrayAvailable() or not QSystemTrayIcon.supportsMessages():
+            self.statusBar().showMessage("Desktop notifications are unavailable on this system.")
+            return
+        if self._tray_icon is None:
+            self._tray_icon = QSystemTrayIcon(self.windowIcon(), self)
+            self._tray_icon.setToolTip("SCARAB hardware notifications")
+            self._tray_icon.show()
+
+    def _hardware_scan_completed(self, result: HardwareScanResult) -> None:
+        connected = sum(device.status.value == "connected" for device in result.snapshot.devices)
+        source = "Simulated" if result.snapshot.simulated else "Observed"
+        database_status = "Connected" if self.database.health_check() else "Unavailable"
+        self.statusBar().showMessage(
+            f"SCARAB {__version__}  |  Database: {database_status}  |  "
+            f"Hardware: {source}, {connected} connected  |  Workspace: Local"
+        )
+        now = monotonic()
+        if (
+            self._tray_icon is not None
+            and result.changed_inventory_ids
+            and not result.snapshot.simulated
+            and now - self._last_hardware_notification >= 10
+        ):
+            self._last_hardware_notification = now
+            self._tray_icon.showMessage(
+                "Hardware inventory changed",
+                f"{len(result.changed_inventory_ids)} device record(s) changed.",
+                QSystemTrayIcon.MessageIcon.Information,
+                5_000,
+            )
+
     def _on_theme_changed(self, theme_name: str) -> None:
         self._update_icon_colors(theme_name)
+        self._apply_hardware_theme(ThemeName(theme_name))
         page = self._library_page()
         if page is not None:
             page.apply_theme(self.theme_manager.resolve(ThemeName(theme_name)))
+
+    def _apply_hardware_theme(self, theme: ThemeName) -> None:
+        page = self._pages.get("hardware")
+        if isinstance(page, HardwarePage):
+            page.apply_theme(self.theme_manager.resolve(theme))
 
     def _build_status_bar(self) -> QStatusBar:
         status = QStatusBar()
@@ -505,6 +589,23 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event: QCloseEvent) -> None:
         page = self._library_page()
         if page is not None and not page.prepare_close():
+            event.ignore()
+            return
+        hardware_page = self._pages.get("hardware")
+        if isinstance(hardware_page, HardwarePage) and not hardware_page.shutdown():
+            QMessageBox.warning(
+                self,
+                "Serial session is still stopping",
+                "Wait for the receive-only serial session to stop before closing SCARAB.",
+            )
+            event.ignore()
+            return
+        if not self.hardware_monitor.shutdown():
+            QMessageBox.warning(
+                self,
+                "Hardware scan is still running",
+                "Wait for the current hardware scan to stop before closing SCARAB.",
+            )
             event.ignore()
             return
         self._window_settings.setValue("geometry", self.saveGeometry())

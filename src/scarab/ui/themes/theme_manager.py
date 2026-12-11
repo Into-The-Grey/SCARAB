@@ -6,7 +6,12 @@ from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QPalette
 
 from scarab.ui.themes.spacing import spacing
-from scarab.ui.themes.tokens import ThemeName, theme_tokens, validate_theme_tokens
+from scarab.ui.themes.tokens import (
+    HARDWARE_STATUS_TOKENS,
+    ThemeName,
+    theme_tokens,
+    validate_theme_tokens,
+)
 from scarab.ui.themes.typography import TYPE_SIZES
 
 
@@ -57,6 +62,10 @@ class ThemeManager(QObject):
 
     @staticmethod
     def stylesheet(tokens: Mapping[str, str]) -> str:
+        hardware_status = "\n".join(
+            f'QLabel[hardwareStatus="{state}"] {{ background-color: {tokens[role]}; }}'
+            for state, role in HARDWARE_STATUS_TOKENS.items()
+        )
         return f"""
             QWidget {{
                 color: {tokens["text-primary"]};
@@ -138,4 +147,5 @@ class ThemeManager(QObject):
                 background-color: {tokens["layer-01"]};
                 border-right: 1px solid {tokens["border-subtle"]};
             }}
+            {hardware_status}
         """

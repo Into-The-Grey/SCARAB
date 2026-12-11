@@ -27,7 +27,7 @@ def test_v01_database_upgrade_preserves_existing_data(tmp_path):
 
     database.initialize()
 
-    assert database.schema_version() == "0003_chronicle"
+    assert database.schema_version() == "0004_interface"
     assert SettingsRepository(database).get("appearance.theme") == "white"
     with database.session_scope() as session:
         category = session.get(CategoryRecord, "custom")
@@ -47,6 +47,10 @@ def test_v01_database_upgrade_preserves_existing_data(tmp_path):
             "history_checkpoints",
             "revision_bookmarks",
             "revision_annotations",
+            "board_profiles",
+            "hardware_inventory",
+            "hardware_connection_events",
+            "hardware_diagnostic_sessions",
         } <= table_names
     database.close()
 
@@ -97,4 +101,42 @@ def test_v02_revision_history_is_preserved_by_chronicle_upgrade(tmp_path):
     assert row.previous_revision_id is None
     assert row.creation_reason == "legacy"
     assert row.metadata_checksum is None
+    database.close()
+
+
+def test_v03_database_upgrade_preserves_catalog_and_adds_hardware_tables(tmp_path):
+    database = DatabaseManager(tmp_path / "v03.sqlite3")
+    database.initialize()
+    command.downgrade(database._alembic_config(), "0003_chronicle")
+    with database.engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO scripts "
+                "(id, name, description, category_id, platform, language, source_text, "
+                "risk_level, review_status, is_favorite, created_at, modified_at, "
+                "current_revision, is_draft, is_archived, notes, supported_boards, "
+                "required_libraries, expected_behavior) "
+                "VALUES ('kept-script', 'Existing v0.3 record', '', :category_id, 'Any', "
+                "'Arduino C++', 'inert text', :risk_level, 'unreviewed', 0, "
+                "CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1, 0, 0, '', '[]', '[]', '')"
+            ),
+            {
+                "category_id": CategoryId.TEMPLATES.value,
+                "risk_level": int(RiskLevel.BENIGN),
+            },
+        )
+    assert database.schema_version() == "0003_chronicle"
+
+    database.initialize()
+
+    with database.engine.connect() as connection:
+        assert (
+            connection.execute(text("SELECT name FROM scripts WHERE id='kept-script'")).scalar_one()
+            == "Existing v0.3 record"
+        )
+        assert connection.execute(text("SELECT count(*) FROM board_profiles")).scalar_one() == 1
+        assert (
+            connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+            == "0004_interface"
+        )
     database.close()

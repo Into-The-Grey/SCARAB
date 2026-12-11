@@ -26,15 +26,25 @@ transaction-scoped sessions, seeding, health checks, and disposal.
 - `research_records`: documentation-only observations, references, and defensive notes. This
   table has no executable source column and has separate metadata search.
 - `script_search` and `research_search`: independent FTS5 indexes where SQLite supports FTS5.
+- `board_profiles`, `hardware_inventory`, `hardware_connection_events`, and
+  `hardware_diagnostic_sessions`: local device/profile metadata, bounded observations, and
+  diagnostic-session summaries introduced by `0004_interface`. Hardware records have no
+  relationship to script execution or restricted research. Device serial numbers are not
+  persisted as inventory fields. Metadata-only diagnostics record local checks; receive-only
+  serial output remains transient and is never stored in these tables.
 
 `migrations/versions/0001_foundation.py` defines the existing foundation,
 `migrations/versions/0002_repository.py` adds the repository schema and restrictions, and
 `migrations/versions/0003_chronicle.py` adds provenance, metadata checksums, research
-revisions, Chronicle references, and immutability triggers.
+revisions, Chronicle references, and immutability triggers. `migrations/versions/0004_interface.py`
+adds the hardware inventory and monitoring schema without changing prior record data.
 Application startup upgrades to `head`, then uses primary-key-based `merge` operations to
 seed catalog metadata without duplicating entries. Multi-step operations run inside
 transaction-scoped sessions. SQLite foreign keys and database triggers reinforce the
 application-service rules that prevent restricted research from becoming a script.
+The wheel bundles the Alembic configuration and migration directory under `scarab/`; installed
+applications use those resources, while source-tree development continues to use the repository
+root migration directory.
 
 Tests use disposable file-backed databases and verify migration from the v0.1 schema,
 parameterized operations, index fallback, and source/research separation. See
