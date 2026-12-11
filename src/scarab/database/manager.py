@@ -38,7 +38,11 @@ class DatabaseManager:
         return engine
 
     def _alembic_config(self) -> Config:
-        root = Path(__file__).resolve().parents[3]
+        package_root = Path(__file__).resolve().parents[1]
+        if (package_root / "alembic.ini").is_file() and (package_root / "migrations").is_dir():
+            root = package_root
+        else:
+            root = Path(__file__).resolve().parents[3]
         config = Config(str(root / "alembic.ini"))
         config.set_main_option("script_location", str(root / "migrations"))
         url = URL.create("sqlite", database=str(self.path)).render_as_string(hide_password=False)
@@ -77,6 +81,9 @@ class DatabaseManager:
                         research_restriction=risk.research_restriction,
                     )
                 )
+        from scarab.hardware.profiles import BoardProfileService
+
+        BoardProfileService(self).seed_bundled_profiles()
 
     @contextmanager
     def session_scope(self) -> Iterator[Session]:

@@ -11,6 +11,7 @@ requires-python = ">=3.12"
 dependencies = [
   "alembic>=1.13,<2",
   "platformdirs>=4,<5",
+  "pyserial>=3.5,<4",
   "PySide6>=6.7,<7",
   "SQLAlchemy>=2.0,<3",
 ]
@@ -27,6 +28,10 @@ scarab = "scarab.app:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/scarab"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"alembic.ini" = "scarab/alembic.ini"
+"migrations" = "scarab/migrations"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

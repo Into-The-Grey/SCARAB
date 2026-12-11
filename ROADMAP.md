@@ -1,5 +1,29 @@
 # Roadmap
 
+## 0.4.0 — INTERFACE hardware inventory and diagnostics
+
+- [x] Verify the clean, merged, tagged v0.3.0 baseline; create
+  `feature/v0.4.0-interface`; run baseline tests.
+- [x] Add an additive `0004_interface` migration, hardware inventory/event/diagnostic models,
+  validated hardware observations, and a protected HiLetgo Beetle ATmega32U4 reference profile.
+- [x] Implement passive macOS/Linux/Windows USB adapters, PySerial port enumeration, conservative
+  identity-confidence explanations, and simulated discovery tests.
+- [x] Implement cancellable background connection monitoring, simulated discovery, and
+  persisted event/audit history.
+- [x] Implement metadata-only diagnostics and explicit, confirmed receive-only serial
+  observation with bounded transient output.
+- [x] Implement inventory/profile controls, Hardware workspace, opt-in discovery settings,
+  future-only history privacy control, optional desktop notifications, and troubleshooting
+  guidance.
+- [x] Remove inventory/history presentation caps with filtered, sorted pages and preserve
+  selection and inspector drafts across pages.
+- [x] Run the local quality gates and record synthetic paging, discovery, responsiveness,
+  theme, buffer, cancellation, and shutdown results in the
+  [INTERFACE acceptance report](docs/development/MILESTONE_0.4_IMPLEMENTATION_REPORT.md).
+- [ ] Resolve or explicitly accept the remaining original-spec software gaps in that report.
+- [ ] Complete owner physical verification, native notifications/accessibility, and
+  Windows/Linux runtime verification separately before release approval.
+
 ## 0.3.0 — CHRONICLE history, comparison, and audit
 
 - [x] Add provenance, immutable checksummed script history, documentation-only research
@@ -47,7 +71,7 @@
 ## Future milestones (require owner approval)
 
 - Advanced revision branching and merge workflows.
-- Hardware discovery and diagnostic integration with explicit user confirmation.
+- Firmware deployment and any hardware-control capability.
 - Compilation, device control, and any firmware-related capability only after a separate
   safety and authorization design review.
 

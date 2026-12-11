@@ -8,6 +8,7 @@ from scarab.models import (
     catalog,  # noqa: F401
     chronicle,  # noqa: F401
     entities,  # noqa: F401
+    hardware,  # noqa: F401
     research,  # noqa: F401
 )
 from scarab.models.base import Base

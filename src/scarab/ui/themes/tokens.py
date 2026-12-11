@@ -13,6 +13,22 @@ class ThemeName(StrEnum):
     SYSTEM = "system"
 
 
+HARDWARE_STATUS_TOKENS = MappingProxyType(
+    {
+        "connected": "integrity-success",
+        "disconnected": "read-only-state",
+        "unknown": "read-only-state",
+        "recognized": "bookmark",
+        "diagnostic-success": "integrity-success",
+        "diagnostic-warning": "integrity-warning",
+        "diagnostic-failure": "integrity-failure",
+        "unavailable": "read-only-state",
+        "active-observation": "bookmark",
+        "simulated": "historical-snapshot",
+    }
+)
+
+
 REQUIRED_TOKENS = frozenset(
     {
         "background",
